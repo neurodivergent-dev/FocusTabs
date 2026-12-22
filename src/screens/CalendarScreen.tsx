@@ -14,6 +14,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Calendar, DateData, LocaleConfig } from "react-native-calendars";
 import { useDailyGoalsStore } from "../store/dailyGoalsStore";
+import { dayColors } from "../utils/color";
 import { useTheme } from "../components/ThemeProvider";
 import {
   ChevronLeft,
@@ -293,30 +294,21 @@ export const CalendarScreen: React.FC = () => {
 
         const isSelected = item.date === selectedDate;
         const color = getCompletionColor(item.percentage, item.totalCount);
-        const opacity = item.completedCount > 0 ? Math.max(0.1, item.percentage / 100) : 0;
+        const day = dayColors(color, isDarkMode, item.percentage >= 100);
+        const hasProgress = item.completedCount > 0;
 
         marked[item.date] = {
           selected: isSelected,
-          marked: item.completedCount > 0,
-          dotColor: color,
           customStyles: {
             container: {
-              backgroundColor: isSelected ? colors.primary : (item.completedCount > 0 ? color + Math.floor(opacity * 255).toString(16).padStart(2, '0') : 'transparent'),
+              backgroundColor: isSelected ? colors.primary : (hasProgress ? day.background : 'transparent'),
               borderRadius: 10,
               borderWidth: item.date === today ? 1.5 : 0,
               borderColor: colors.primary,
-              // Shadow for selected or high completion
-              ...(isSelected || item.percentage >= 100 ? {
-                shadowColor: color,
-                shadowOffset: { width: 0, height: 2 },
-                shadowOpacity: 0.3,
-                shadowRadius: 4,
-                elevation: 4,
-              } : {}),
             },
             text: {
-              color: isSelected ? "#FFFFFF" : colors.text,
-              fontWeight: (isSelected ? "bold" : "500") as "bold" | "500",
+              color: isSelected ? "#FFFFFF" : hasProgress ? day.text : colors.text,
+              fontWeight: (isSelected ? "bold" : hasProgress ? "600" : "500") as "bold" | "600" | "500",
             },
           },
         };
@@ -360,7 +352,7 @@ export const CalendarScreen: React.FC = () => {
     }
 
     setMarkedDates(marked);
-  }, [completionData, selectedDate, colors, getCompletionColor]);
+  }, [completionData, selectedDate, colors, isDarkMode, getCompletionColor]);
 
   // Completion status text
   const getCompletionText = (percentage: number, totalCount?: number) => {
