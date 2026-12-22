@@ -1,4 +1,12 @@
 export default {
+  pomodoro: {
+    workMode: 'Odaklanma',
+    breakMode: 'Mola',
+    focusingOn: 'Odaklanılan Hedef',
+    readyForBreak: 'Mola Zamanı',
+    noGoalSelected: 'Genel Odaklanma',
+  },
+
   app: {
     name: 'FocusTabs',
     slogan: 'Zihniniz 3 Adımda',
@@ -56,6 +64,7 @@ export default {
     allCompleted: 'Tüm hedefler tamamlandı. Harika iş!',
     keepGoing: 'Devam et, ilerleme kaydediyorsun!',
     celebration: {
+      loading: 'AI Koçu senin için bir mesaj hazırlıyor...',
       title: 'Mükemmel Odak!',
       subtitle: 'Bugünkü tüm hedeflerini tamamladın.',
     },
@@ -93,6 +102,15 @@ export default {
     noData: 'Bu tarih için veri bulunmuyor',
     goalsForDate: 'Günün Hedefleri',
     noGoalsForDate: 'Bu tarihte hedef bulunamadı',
+    error: 'Bir hata oluştu. Lütfen tekrar deneyin.',
+    today: 'Bugün',
+    completionStatus: {
+      noGoals: 'Hedef Yok',
+      notCompleted: 'Tamamlanmadı',
+      partiallyCompleted: 'Kısmen Tamamlandı',
+      mostlyCompleted: 'Büyük Ölçüde Tamamlandı',
+      fullyCompleted: 'Tümü Tamamlandı',
+    },
     completedCount: '{{completed}} / {{total}} Hedef Tamamlandı',
     legend: {
       title: 'İlerleme Göstergeleri',
@@ -104,6 +122,7 @@ export default {
     },
   },
   stats: {
+    aiAnalyzing: 'AI Koçu verilerinizi analiz ediyor...',
     title: 'İstatistikler',
     subtitle: 'Performans Analiziniz',
     dailyPerformance: 'Günlük Performans',
@@ -167,6 +186,10 @@ export default {
         efficiencyDesc: 'Haftalık ortalaman %{{count}}. Harika bir denge!',
         goalHunter: 'Görev Avcısı',
         goalHunterDesc: 'Toplamda {{count}} hedefi başarıyla tarihe gömdün.',
+        focusMaster: 'Odak Ustası',
+        focusMasterDesc: '10 saatten fazla odaklanma.',
+        steady: 'Kararlı',
+        steadyDesc: 'Haftalık %90+ başarı.',
       }
     },
     tips: {
@@ -224,14 +247,23 @@ export default {
     userName: 'Kullanıcı İsmi',
     userNameDescription: 'Başlıkta görünecek isminiz',
     userNamePlaceholder: 'İsminizi girin...',
+    galleryPermission: 'Galeri erişim izni gerekiyor.',
+    dangerZone: {
+      clearDataTitle: 'Tüm Verileri Sıfırla',
+      clearDataDescription: 'Tüm hedefleri silmek ve ayarları sıfırlamak istediğinizden emin misiniz? Bu işlem geri alınamaz.',
+    },
     cancel: 'Vazgeç',
     reset: 'Sıfırla',
     success: 'Başarılı',
     ai: {
+      error: 'Hata',
+      groqKeyDesc: 'Groq veya OpenAI uyumlu bir API anahtarı girin.',
+      pollinationsKeyDesc: 'Görüntü oluşturma için Pollinations AI anahtarı kullanın.',
       title: 'AI Özellikleri',
       description: 'AI Koçu ile hedeflerinizi güçlendirin',
       apiKey: 'AI Koçu API Anahtarı',
       apiKeyPlaceholder: 'API anahtarınızı buraya yapıştırın',
+      getKey: 'Anahtar al',
       howToGet: 'API anahtarı nasıl alınır?',
       aiRefine: 'Akıllı Hedef Düzenleme',
       aiRefineDescription: 'Hedeflerinizi daha somut hale getirin',

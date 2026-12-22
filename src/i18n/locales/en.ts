@@ -1,4 +1,12 @@
 export default {
+  pomodoro: {
+    workMode: 'Focus',
+    breakMode: 'Break',
+    focusingOn: 'Current Goal',
+    readyForBreak: 'Break Time',
+    noGoalSelected: 'General Focus',
+  },
+
   // General
   app: {
     name: 'FocusTabs',
@@ -63,6 +71,7 @@ export default {
     allCompleted: 'All goals completed. Great job!',
     keepGoing: 'Keep going, you are making progress!',
     celebration: {
+      loading: 'AI Coach is preparing a message for you...',
       title: 'Perfect Focus!',
       subtitle: 'You completed all your goals for today.',
     },
@@ -124,6 +133,7 @@ export default {
 
   // Statistics
   stats: {
+    aiAnalyzing: 'AI Coach is analyzing your data...',
     title: 'Statistics',
     subtitle: 'Your Performance Analysis',
     dailyPerformance: 'Daily Performance',
@@ -187,6 +197,10 @@ export default {
         efficiencyDesc: 'Your weekly average is {{count}}%. Great balance!',
         goalHunter: 'Goal Hunter',
         goalHunterDesc: 'You have successfully completed {{count}} goals so far.',
+        focusMaster: 'Focus Master',
+        focusMasterDesc: 'More than 10 hours of focus.',
+        steady: 'Steady',
+        steadyDesc: '90%+ weekly completion.',
       }
     },
     tips: {
@@ -257,14 +271,23 @@ export default {
     userName: 'User Name',
     userNameDescription: 'Your name that will appear in the header',
     userNamePlaceholder: 'Enter your name...',
+    galleryPermission: 'Permission to access your photos is required.',
+    dangerZone: {
+      clearDataTitle: 'Reset All Data',
+      clearDataDescription: 'Are you sure you want to delete all goals and reset settings? This cannot be undone.',
+    },
     cancel: 'Cancel',
     reset: 'Reset',
     success: 'Success',
     ai: {
+      error: 'Error',
+      groqKeyDesc: 'Enter a Groq or OpenAI compatible API key.',
+      pollinationsKeyDesc: 'Use a Pollinations AI key for image generation.',
       title: 'AI Features',
       description: 'Power up your goals with AI Coach',
       apiKey: 'AI Coach API Key',
       apiKeyPlaceholder: 'Paste your API key here',
+      getKey: 'Get a key',
       howToGet: 'How to get an API key?',
       aiRefine: 'Smart Goal Refinement',
       aiRefineDescription: 'Make your goals more actionable',
