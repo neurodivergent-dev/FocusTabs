@@ -32,6 +32,7 @@ import { useTheme } from "../components/ThemeProvider";
 import { useTranslation } from "react-i18next";
 import { GoalCategory } from "../types/goal";
 import { getCategoryById } from "../constants/categories";
+import { averageCompletionRate } from "../utils/stats";
 import { aiService } from "../services/aiService";
 import { useAIStore } from "../store/aiStore";
 import { MarkdownText } from "../components/MarkdownText";
@@ -69,9 +70,14 @@ export interface DynamicAIInsight {
 
 export const StatsScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
-  const { goals, getCompletedGoalsCount, getActiveGoalsCount, completionData } = useDailyGoalsStore();
+  const { goals, getCompletedGoalsCount, getActiveGoalsCount, completionData, fetchAllCompletions } = useDailyGoalsStore();
   const { colors, isDarkMode } = useTheme();
   const { t, i18n } = useTranslation();
+
+  // The history is not loaded at app start: without this, every total is 0 until the calendar is opened
+  useEffect(() => {
+    fetchAllCompletions();
+  }, [fetchAllCompletions]);
 
   const [performanceData, setPerformanceData] = useState<PerformanceData>({
     weeklyCompletionRate: 0,
@@ -227,20 +233,20 @@ export const StatsScreen: React.FC = () => {
       isUnlocked: performanceData.totalCompletedTasks >= 10
     },
     {
-      title: insights.workStyle === 'morning' ? t("stats.insights.morningPerson") : "Erken Kalkan",
+      title: t("stats.insights.morningPerson"),
       desc: t("stats.insights.morningPersonDesc"),
       type: 'variety',
       isUnlocked: insights.workStyle === 'morning'
     },
     {
-       title: "Odak Ustası",
-       desc: "10 saatten fazla odaklanma.",
+       title: t("stats.achievements.fallback.focusMaster"),
+       desc: t("stats.achievements.fallback.focusMasterDesc"),
        type: 'speed',
        isUnlocked: performanceData.totalFocusTime >= 36000
     },
     {
-       title: "Kararlı",
-       desc: "Haftalık %90+ başarı.",
+       title: t("stats.achievements.fallback.steady"),
+       desc: t("stats.achievements.fallback.steadyDesc"),
        type: 'streak',
        isUnlocked: performanceData.weeklyCompletionRate >= 90
     }
@@ -293,8 +299,6 @@ export const StatsScreen: React.FC = () => {
 
   useEffect(() => {
     if (completionData.length > 0) {
-      const sortedData = [...completionData].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-      
       // Seri (Streak) Hesaplama Mantığı
       let streak = 0;
       
@@ -336,8 +340,8 @@ export const StatsScreen: React.FC = () => {
       const totalFocusTime = goals.reduce((sum, goal) => sum + (goal.focusTime || 0), 0);
       
       setPerformanceData({
-        weeklyCompletionRate: completionData.slice(0, 7).reduce((acc, curr) => acc + curr.percentage, 0) / Math.min(completionData.length, 7),
-        monthlyCompletionRate: completionData.slice(0, 30).reduce((acc, curr) => acc + curr.percentage, 0) / Math.min(completionData.length, 30),
+        weeklyCompletionRate: averageCompletionRate(completionData, 7),
+        monthlyCompletionRate: averageCompletionRate(completionData, 30),
         streak,
         bestDay: insights.productiveDayName,
         totalCompletedTasks,
@@ -759,7 +763,7 @@ export const StatsScreen: React.FC = () => {
                   <View style={styles.aiLoadingContent}>
                     <ActivityIndicator size="small" color={colors.primary} />
                     <Text style={[styles.aiInsightText, { color: colors.subText, marginLeft: 12 }]}>
-                      Zeka katmanı verileri analiz ediyor...
+                      {t("stats.aiAnalyzing")}
                     </Text>
                   </View>
                 ) : (

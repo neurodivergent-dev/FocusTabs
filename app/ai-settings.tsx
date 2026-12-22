@@ -269,7 +269,7 @@ export default function AISettingsScreen() {
               </View>
               
               <Text style={[styles.cardDesc, { color: colors.subText, marginBottom: 12 }]}>
-                {isDarkMode ? "Groq veya OpenAI uyumlu bir API anahtarı girin." : "Enter a Groq or OpenAI compatible API key."}
+                {t("settings.ai.groqKeyDesc")}
               </Text>
 
               <TextInput
@@ -409,7 +409,7 @@ export default function AISettingsScreen() {
             </View>
             
             <Text style={[styles.cardDesc, { color: colors.subText, marginBottom: 16 }]}>
-              {isDarkMode ? "Görüntü oluşturma için Pollinatios AI anahtarı kullanın." : "Use Pollinations AI key for image generation."}
+              {t("settings.ai.pollinationsKeyDesc")}
             </Text>
 
             <TextInput
@@ -435,7 +435,7 @@ export default function AISettingsScreen() {
               onPress={openPollinationsDashboard}
             >
               <Text style={[styles.helpLinkText, { color: colors.info }]}>
-                {isDarkMode ? "Anahtar Al (enter.pollinations.ai)" : "Get Key (enter.pollinations.ai)"}
+                {t("settings.ai.getKey")} (enter.pollinations.ai)
               </Text>
               <ExternalLink size={14} color={colors.info} />
             </TouchableOpacity>
