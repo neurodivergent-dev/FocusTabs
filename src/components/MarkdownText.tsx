@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { Text, StyleSheet, TextStyle, View, Image, TouchableOpacity, Modal, SafeAreaView, Dimensions } from 'react-native';
 import { useAIStore } from '../store/aiStore';
+import { useTranslation } from 'react-i18next';
 import { X, ZoomIn } from 'lucide-react-native';
+import { font, radius, type } from '../constants/design';
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 interface MarkdownTextProps {
   content: string;
@@ -16,9 +18,9 @@ interface MarkdownTextProps {
  */
 export const MarkdownText: React.FC<MarkdownTextProps> = ({ content, style, baseColor }) => {
   const lines = content.split('\n');
+  const { t } = useTranslation();
   const { pollinationsApiKey } = useAIStore();
   const [previewImage, setPreviewImage] = useState<string | null>(null);
-  const [previewPrompt, setPreviewPrompt] = useState<string | null>(null);
 
   const renderStyledText = (text: string, key: string | number) => {
     // Bold ve Italic için regex (önce bold, sonra italic)
@@ -91,10 +93,9 @@ export const MarkdownText: React.FC<MarkdownTextProps> = ({ content, style, base
               {cleanLine !== '' && renderStyledText(cleanLine, `text-${index}`)}
               <TouchableOpacity 
                 style={styles.imageContainer}
-                onPress={() => {
-                  setPreviewImage(imageUrl);
-                  setPreviewPrompt(rawPrompt);
-                }}
+                onPress={() => setPreviewImage(imageUrl)}
+                accessibilityRole="imagebutton"
+                accessibilityLabel={rawPrompt}
                 activeOpacity={0.9}
               >
                 <Image 
@@ -104,14 +105,14 @@ export const MarkdownText: React.FC<MarkdownTextProps> = ({ content, style, base
                 />
                 {!pollinationsApiKey && (
                   <View style={styles.keyOverlay}>
-                    <Text style={styles.keyWarningText}>API Key Required</Text>
+                    <Text style={styles.keyWarningText}>{t('settings.ai.imageNeedsKey')}</Text>
                   </View>
                 )}
                 <View style={styles.zoomButton}>
                   <ZoomIn size={16} color="#FFFFFF" strokeWidth={2.5} />
                 </View>
               </TouchableOpacity>
-              <Text style={styles.imagePromptOuter}>"{rawPrompt}"</Text>
+              <Text style={[styles.imagePromptOuter, { color: baseColor }]}>{rawPrompt}</Text>
             </View>
           );
         }
@@ -130,6 +131,8 @@ export const MarkdownText: React.FC<MarkdownTextProps> = ({ content, style, base
           <TouchableOpacity 
             style={styles.modalCloseButton}
             onPress={() => setPreviewImage(null)}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.close')}
           >
             <X size={28} color="#FFFFFF" />
           </TouchableOpacity>
@@ -152,7 +155,7 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   bold: {
-    fontWeight: '900',
+    fontFamily: font.bold,
   },
   italic: {
     fontStyle: 'italic',
@@ -170,8 +173,8 @@ const styles = StyleSheet.create({
     marginVertical: 4,
   },
   imageContainer: {
-    marginVertical: 12,
-    borderRadius: 16, // Use bubble-like border radius
+    marginVertical: 8,
+    borderRadius: radius,
     overflow: 'hidden',
     backgroundColor: '#000000',
     minHeight: 250,
@@ -182,12 +185,8 @@ const styles = StyleSheet.create({
     aspectRatio: 1, // Standard square format
   },
   imagePromptOuter: {
-    fontSize: 10,
-    color: '#8E8E93',
-    textAlign: 'center',
-    fontStyle: 'italic',
-    marginTop: 4,
-    paddingHorizontal: 12,
+    fontFamily: font.regular,
+    fontSize: type.label,
   },
   zoomButton: {
     position: 'absolute',
@@ -205,8 +204,8 @@ const styles = StyleSheet.create({
   },
   keyWarningText: {
     color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: type.label,
+    fontFamily: font.bold,
     textAlign: 'center',
     padding: 20,
   },
@@ -230,16 +229,5 @@ const styles = StyleSheet.create({
   modalImage: {
     width: '100%',
     height: '100%',
-  },
-  modalPromptContainer: {
-    position: 'absolute',
-    bottom: 50,
-    paddingHorizontal: 30,
-  },
-  modalPromptText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    textAlign: 'center',
-    fontStyle: 'italic',
   },
 });

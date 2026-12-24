@@ -1,8 +1,12 @@
 package com.melihcandemir.focustabs
 import expo.modules.splashscreen.SplashScreenManager
 
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
+
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.view.WindowCompat
 
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
@@ -21,6 +25,33 @@ class MainActivity : ReactActivity() {
     SplashScreenManager.registerOnActivity(this)
     // @generated end expo-splashscreen
     super.onCreate(null)
+    // The app draws its own background behind the navigation bar
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+      window.isNavigationBarContrastEnforced = false
+    }
+    styleNavigationBar(resources.configuration)
+  }
+
+  // The activity handles uiMode itself, so a theme change does not recreate the window
+  override fun onConfigurationChanged(newConfig: Configuration) {
+    super.onConfigurationChanged(newConfig)
+    styleNavigationBar(newConfig)
+  }
+
+  // Called when the theme chosen in the app differs from the one of the system
+  override fun onNightModeChanged(mode: Int) {
+    super.onNightModeChanged(mode)
+    styleNavigationBar(resources.configuration)
+  }
+
+  private fun styleNavigationBar(config: Configuration) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+    val night = when (AppCompatDelegate.getDefaultNightMode()) {
+      AppCompatDelegate.MODE_NIGHT_YES -> true
+      AppCompatDelegate.MODE_NIGHT_NO -> false
+      else -> config.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+    }
+    WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightNavigationBars = !night
   }
 
   /**

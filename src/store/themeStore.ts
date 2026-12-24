@@ -1,39 +1,40 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ThemeOption, getThemeById, getThemeByIdAndMode } from '../constants/themes';
+import { ThemeColors, ThemeOption, getThemeById, getThemeColors, resolveThemeId } from '../constants/themes';
 
 type ThemeMode = 'light' | 'dark' | 'system';
-export type BackgroundEffectType = 'none' | 'bokeh' | 'quantum' | 'waves' | 'crystals' | 'tesseract' | 'aurora' | 'matrix' | 'vortex' | 'grid' | 'silk' | 'prism' | 'dynamic';
+type AmbientSound = 'none' | 'river' | 'forest' | 'lofi' | 'rain' | 'zen';
+type SoundType = 'complete' | 'delete' | 'undo' | 'click' | 'fanfare' | 'timer';
 
 interface ThemeState {
-  // Tema ayarları
   themeMode: ThemeMode;
   isDarkMode: boolean;
-  themeId: string; // Tema renk kimliği
-  colors: ThemeOption['colors']; // Aktif tema renkleri
+  themeId: string;
+  colors: ThemeColors;
   soundsEnabled: boolean;
-  ambientSound: 'none' | 'river' | 'forest' | 'lofi' | 'rain' | 'zen';
-  backgroundEffect: BackgroundEffectType;
-  customBackgroundConfig: any | null; // AI-generated background config
-  customThemes: ThemeOption[]; // AI veya kullanıcı tarafından eklenen temalar
-  
-  // Tema ayarlama metodları
+  ambientSound: AmbientSound;
+  soundTrigger: { type: SoundType; timestamp: number } | null;
+  isZenMode: boolean;
+
   setThemeMode: (mode: ThemeMode) => void;
   setIsDarkMode: (isDark: boolean) => void;
   toggleTheme: () => void;
-  setThemeId: (id: string) => void; // Yeni tema rengi seçme
-  addCustomTheme: (theme: ThemeOption) => void; // Yeni tema ekleme
+  setThemeId: (id: string) => void;
   setSoundsEnabled: (enabled: boolean) => void;
-  setAmbientSound: (sound: 'none' | 'river' | 'forest' | 'lofi' | 'rain' | 'zen') => void;
-  setBackgroundEffect: (effect: BackgroundEffectType) => void;
-  setCustomBackgroundConfig: (config: any) => void; // Dynamically set background config
-  triggerSound: (type: 'complete' | 'delete' | 'undo' | 'click' | 'fanfare' | 'timer') => void;
-  soundTrigger: { type: 'complete' | 'delete' | 'undo' | 'click' | 'fanfare' | 'timer', timestamp: number } | null;
-  getActiveTheme: () => ThemeOption; // Aktif temayı alma
-  isZenMode: boolean;
+  setAmbientSound: (sound: AmbientSound) => void;
+  triggerSound: (type: SoundType) => void;
+  getActiveTheme: () => ThemeOption;
   setIsZenMode: (isZen: boolean) => void;
 }
+
+/** Version 0 stored one of 34 themes, its colours and a background effect. */
+export const migrateThemeState = (persisted: unknown) => {
+  const kept = { ...(persisted as Partial<ThemeState> | null) };
+  for (const key of ['backgroundEffect', 'customBackgroundConfig', 'customThemes']) delete kept[key as keyof typeof kept];
+  const themeId = resolveThemeId(kept.themeId);
+  return { ...kept, themeId, colors: getThemeColors(themeId, Boolean(kept.isDarkMode)) };
+};
 
 export const useThemeStore = create<ThemeState>()(
   persist(
@@ -41,142 +42,30 @@ export const useThemeStore = create<ThemeState>()(
       themeMode: 'system',
       isDarkMode: false,
       themeId: 'default',
-      colors: getThemeById('default').colors,
+      colors: getThemeColors('default', false),
       soundsEnabled: true,
       ambientSound: 'none',
       soundTrigger: null,
-      backgroundEffect: 'bokeh',
-      customBackgroundConfig: null,
-      customThemes: [],
       isZenMode: false,
-      
-      setIsZenMode: (isZen: boolean) => set({ isZenMode: isZen }),
-      
-      setThemeMode: (mode: ThemeMode) => set({ 
-        themeMode: mode 
-      }),
-      
-      setIsDarkMode: (isDark: boolean) => {
-        const state = get();
-        const allThemes = [...ThemeConstants.THEMES, ...state.customThemes];
-        const theme = allThemes.find(t => t.id === state.themeId) || allThemes[0];
-        
-        let colors = theme.colors;
-        
-        // Priority 1: Check if specific mode colors exist (AI or Custom Themes)
-        if (isDark && theme.darkColors) {
-          colors = theme.darkColors;
-        } else if (!isDark && theme.lightColors) {
-          colors = theme.lightColors;
-        } 
-        // Priority 2: Fallback logic for legacy/default themes
-        else if (!isDark) {
-           colors = {
-             ...ThemeConstants.lightBase,
-             primary: theme.colors.primary,
-             secondary: theme.colors.secondary,
-           } as any;
-        } else {
-           colors = theme.colors; // Default to colors property (which is usually dark)
-        }
 
-        set({ 
-          isDarkMode: isDark,
-          colors: colors
-        });
+      setIsZenMode: (isZen) => set({ isZenMode: isZen }),
+      setThemeMode: (mode) => set({ themeMode: mode }),
+      setIsDarkMode: (isDark) => set({ isDarkMode: isDark, colors: getThemeColors(get().themeId, isDark) }),
+      toggleTheme: () => get().setIsDarkMode(!get().isDarkMode),
+      setThemeId: (id) => {
+        const themeId = resolveThemeId(id);
+        set({ themeId, colors: getThemeColors(themeId, get().isDarkMode) });
       },
-      
-      toggleTheme: () => {
-        const state = get();
-        const newIsDarkMode = !state.isDarkMode;
-        state.setIsDarkMode(newIsDarkMode);
-      },
-      
-      setThemeId: (id: string) => {
-        const state = get();
-        const allThemes = [...ThemeConstants.THEMES, ...state.customThemes];
-        const theme = allThemes.find(t => t.id === id) || allThemes[0];
-        
-        // Pick colors based on current mode
-        let colors = theme.colors;
-        if (state.isDarkMode && theme.darkColors) {
-          colors = theme.darkColors;
-        } else if (!state.isDarkMode) {
-          if (theme.lightColors) {
-            colors = theme.lightColors;
-          } else {
-            // Fallback for themes without lightColors property
-            colors = {
-              ...ThemeConstants.lightBase,
-              primary: theme.colors.primary,
-              secondary: theme.colors.secondary,
-            } as any;
-          }
-        }
-        
-        set({ 
-          themeId: id,
-          colors: colors
-        });
-      },
-
-      addCustomTheme: (theme: ThemeOption) => {
-        set(state => ({
-          customThemes: [theme, ...state.customThemes.filter(t => t.id !== theme.id)].slice(0, 5), // Son 5 temayı tut
-          themeId: theme.id,
-          colors: theme.colors
-        }));
-      },
-
-      setSoundsEnabled: (enabled: boolean) => set({ 
-        soundsEnabled: enabled 
-      }),
-      
-      setAmbientSound: (sound: 'none' | 'river' | 'forest' | 'lofi' | 'rain' | 'zen') => set({ 
-        ambientSound: sound 
-      }),
-
-      setBackgroundEffect: (effect: BackgroundEffectType) => set({ 
-        backgroundEffect: effect 
-      }),
-
-      setCustomBackgroundConfig: (config: any) => set({
-        customBackgroundConfig: config,
-        backgroundEffect: 'dynamic' as any // Switch to dynamic mode automatically
-      }),
-
-      triggerSound: (type: 'complete' | 'delete' | 'undo' | 'click' | 'fanfare' | 'timer') => set({ 
-        soundTrigger: { type, timestamp: Date.now() } 
-      }),
-
-      getActiveTheme: () => {
-        const state = get();
-        const allThemes = [...ThemeConstants.THEMES, ...state.customThemes];
-        const theme = allThemes.find(t => t.id === state.themeId) || allThemes[0];
-        return theme;
-      },
+      setSoundsEnabled: (enabled) => set({ soundsEnabled: enabled }),
+      setAmbientSound: (sound) => set({ ambientSound: sound }),
+      triggerSound: (type) => set({ soundTrigger: { type, timestamp: Date.now() } }),
+      getActiveTheme: () => getThemeById(get().themeId),
     }),
     {
       name: 'theme-storage',
+      version: 1,
       storage: createJSONStorage(() => AsyncStorage),
+      migrate: (persisted) => migrateThemeState(persisted) as unknown as ThemeState,
     }
   )
-); 
-
-// Helper for access to static constants
-const ThemeConstants = {
-  THEMES: require('../constants/themes').THEMES as ThemeOption[],
-  lightBase: {
-    background: '#F2F2F7',
-    card: '#FFFFFF',
-    cardBackground: '#FFFFFF',
-    cardBorder: 'rgba(0, 0, 0, 0.05)',
-    text: '#1C1C1E',
-    subText: '#8E8E93',
-    border: 'rgba(0, 0, 0, 0.05)',
-    success: '#34C759',
-    warning: '#FFCC00',
-    error: '#FF3B30',
-    info: '#007AFF',
-  }
-}; 
+);

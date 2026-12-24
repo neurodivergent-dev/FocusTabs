@@ -148,7 +148,7 @@ class NotificationService {
           body,
           sticky: isOngoing, // Kaydırılmayı engeller
           autoDismiss: false, // Tıklanınca kapanmaz
-          color: '#6366F1',
+          color: '#D64000',
           categoryIdentifier: 'focus',
           sound: undefined,
           vibrationPattern: undefined,

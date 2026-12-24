@@ -34,6 +34,8 @@ export default function RootLayout() {
 
   const [loaded, error] = useFonts({
     SpaceMono: require("../assets/fonts/SpaceMono-Regular.ttf"),
+    InstrumentSans: require("../assets/fonts/InstrumentSans-Regular.ttf"),
+    "InstrumentSans-Bold": require("../assets/fonts/InstrumentSans-Bold.ttf"),
     ...(FontAwesome.font || {}),
   });
 
@@ -96,7 +98,7 @@ function RootLayoutNav() {
           <Stack
             screenOptions={{
               contentStyle: {
-                backgroundColor: colorScheme === "dark" ? "#121212" : "#FFFFFF",
+                backgroundColor: colorScheme === "dark" ? "#0F1015" : "#F3F1EB",
               },
             }}
           >
@@ -108,15 +110,10 @@ function RootLayoutNav() {
             <Stack.Screen name="theme-settings" options={{ headerShown: false }} />
             <Stack.Screen name="backup-settings" options={{ headerShown: false }} />
             <Stack.Screen name="ai-settings" options={{ headerShown: false }} />
-            <Stack.Screen 
-              name="timer" 
-              options={{ 
-                presentation: "transparentModal", 
-                headerShown: false, 
-                animation: "fade",
-                contentStyle: { backgroundColor: "transparent" }
-              }} 
-            />
+            <Stack.Screen name="providers" options={{ headerShown: false }} />
+            <Stack.Screen name="timer" options={{ headerShown: false, animation: "slide_from_bottom" }} />
+            <Stack.Screen name="pomodoro" options={{ headerShown: false }} />
+            <Stack.Screen name="+not-found" options={{ headerShown: false }} />
           </Stack>
         </ThemeProvider>
       </CustomThemeProvider>

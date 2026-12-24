@@ -147,6 +147,25 @@ describe('dailyGoalsStore', () => {
   describe('Timer Functionality', () => {
     jest.useFakeTimers();
 
+    it('saves the running goal when another switch is pressed', () => {
+      jest.useFakeTimers();
+      const { updateGoal } = jest.requireMock('../../lib/database');
+      const first = { ...createMockGoal(), id: 'first', focusTime: 0 };
+      const second = { ...createMockGoal(), id: 'second', focusTime: 0 };
+      useDailyGoalsStore.setState({ goals: [first, second] });
+      useDailyGoalsStore.getState().startGoalTimer('first');
+      jest.advanceTimersByTime(3000);
+      useDailyGoalsStore.getState().startGoalTimer('second');
+      jest.advanceTimersByTime(2000);
+
+      const { goals, activeTimerGoalId, stopGoalTimer } = useDailyGoalsStore.getState();
+      expect(activeTimerGoalId).toBe('second');
+      expect(goals.map((g) => g.focusTime)).toEqual([3, 2]);
+      expect(updateGoal).toHaveBeenCalledWith('first', { focusTime: 3 });
+      stopGoalTimer('second');
+      jest.useRealTimers();
+    });
+
     it('should start timer for a goal', async () => {
       const { addGoal, startGoalTimer } = useDailyGoalsStore.getState();
       

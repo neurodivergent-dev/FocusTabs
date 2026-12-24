@@ -77,7 +77,7 @@ export const useDailyGoalsStore = create<DailyGoalsStore>((set, get) => ({
   },
 
   addGoal: async (goalInput: GoalInput) => {
-    if (get().hasReachedMaxGoals()) return false;
+    if (get().hasReachedMaxGoals(goalInput.date)) return false;
     set({ loading: true });
     try {
       const newGoal = await dbAddGoal(goalInput);
@@ -169,6 +169,12 @@ export const useDailyGoalsStore = create<DailyGoalsStore>((set, get) => ({
     const currentInterval = get().timerInterval;
     if (currentInterval) {
       clearInterval(currentInterval);
+    }
+
+    // Switching straight to another goal must not lose the time of the one that was running
+    const previousId = get().activeTimerGoalId;
+    if (previousId && previousId !== id) {
+      get().saveGoalTime(previousId);
     }
 
     // Seçilen göreve hedef süreyi (eğer varsa) ekle
@@ -324,17 +330,8 @@ export const useDailyGoalsStore = create<DailyGoalsStore>((set, get) => ({
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     const targetDate = date || today;
     
-    // If it's today, check current goals list
-    if (targetDate === today) {
-      return get().goals.filter(g => g.date === today).length >= 3;
-    }
-    
-    // If it's the selected date on calendar, check dateGoals
-    if (get().dateGoals.length > 0 && get().dateGoals[0].date === targetDate) {
-      return get().dateGoals.length >= 3;
-    }
-
-    return false; // Default
+    const count = (list: Goal[]) => list.filter((g) => g.date === targetDate).length;
+    return Math.max(count(get().goals), count(get().dateGoals)) >= 3;
   },
 
   getCompletedGoalsCount: (date?: string) => {
