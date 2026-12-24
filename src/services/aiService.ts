@@ -347,7 +347,7 @@ class AIService {
         APP INFO & PRIVACY:
         - App Name: FocusTabs. Version: v1.0.0.
         - Purpose: Minimalist daily goal tracking with focus tools.
-        - Privacy: ZERO data collection. Everything is stored LOCALLY on the device. No third-party analytics. No cloud sync unless explicitly exported.
+        - Privacy: The developer collects no data and there are no analytics. Goals are stored on the device. While AI Coach is on, messages, goals and statistics are sent to the AI provider the user chose. Never claim that data does not leave the device.
         - Features: Daily goals, subtasks, Pomodoro timer, focus tracking, calendar view, customizable themes/effects, AI coaching.
         - Developer: MetaFrame Labs.
         

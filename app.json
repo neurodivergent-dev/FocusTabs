@@ -26,7 +26,13 @@
         "monochromeImage": "./assets/images/monochrome-icon.png",
         "backgroundColor": "#FF5C1A"
       },
-      "package": "com.melihcandemir.focustabs"
+      "package": "com.melihcandemir.focustabs",
+      "blockedPermissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
     },
     "web": {
       "bundler": "metro",
@@ -54,7 +60,7 @@
     "experiments": {
       "typedRoutes": true
     },
-    "description": "A minimalist goal management app. Focus on what matters most with up to 3 daily goals. Completely offline and ad-free.",
+    "description": "A minimalist goal management app. Focus on what matters most with up to 3 daily goals. No account and no ads.",
     "githubUrl": "https://github.com/neurodivergent-dev/focustabs",
     "extra": {
       "router": {

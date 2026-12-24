@@ -84,9 +84,8 @@ export const MarkdownText: React.FC<MarkdownTextProps> = ({ content, style, base
           // Stable seed
           const seed = rawPrompt.split('').reduce((acc, char) => acc + (char.charCodeAt(0) * 31), 0) % 100000;
           
-          // Pollinations API Key handler
-          const authParam = pollinationsApiKey ? `&key=${pollinationsApiKey}` : '';
-          const imageUrl = `https://gen.pollinations.ai/image/${encodedPrompt}?width=800&height=800&seed=${seed}&model=flux&nologo=true${authParam}`;
+          // The description leaves the device only when the user has added a key
+          const imageUrl = `https://gen.pollinations.ai/image/${encodedPrompt}?width=800&height=800&seed=${seed}&model=flux&nologo=true&key=${pollinationsApiKey}`;
           
           return (
             <View key={index} style={styles.lineContent}>
@@ -94,23 +93,23 @@ export const MarkdownText: React.FC<MarkdownTextProps> = ({ content, style, base
               <TouchableOpacity 
                 style={styles.imageContainer}
                 onPress={() => setPreviewImage(imageUrl)}
+                disabled={!pollinationsApiKey}
                 accessibilityRole="imagebutton"
                 accessibilityLabel={rawPrompt}
                 activeOpacity={0.9}
               >
-                <Image 
-                  source={{ uri: imageUrl }} 
-                  style={styles.image}
-                  resizeMode="cover"
-                />
-                {!pollinationsApiKey && (
+                {pollinationsApiKey ? (
+                  <Image source={{ uri: imageUrl }} style={styles.image} resizeMode="cover" />
+                ) : (
                   <View style={styles.keyOverlay}>
                     <Text style={styles.keyWarningText}>{t('settings.ai.imageNeedsKey')}</Text>
                   </View>
                 )}
-                <View style={styles.zoomButton}>
-                  <ZoomIn size={16} color="#FFFFFF" strokeWidth={2.5} />
-                </View>
+                {pollinationsApiKey && (
+                  <View style={styles.zoomButton}>
+                    <ZoomIn size={16} color="#FFFFFF" strokeWidth={2.5} />
+                  </View>
+                )}
               </TouchableOpacity>
               <Text style={[styles.imagePromptOuter, { color: baseColor }]}>{rawPrompt}</Text>
             </View>
