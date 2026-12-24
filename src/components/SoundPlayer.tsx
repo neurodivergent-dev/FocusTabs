@@ -3,15 +3,17 @@ import { createAudioPlayer, AudioPlayer } from 'expo-audio';
 import { useThemeStore } from '../store/themeStore';
 
 const SOUND_ASSETS: Record<string, number> = {
-  complete: require('../../assets/sounds/complete.mp3'),
-  delete: require('../../assets/sounds/delete.mp3'),
-  undo: require('../../assets/sounds/undo.mp3'),
-  click: require('../../assets/sounds/click.mp3'),
-  fanfare: require('../../assets/sounds/fanfare.mp3'),
-  timer: require('../../assets/sounds/timer.mp3'),
+  complete: require('../../assets/sounds/complete.wav'),
+  delete: require('../../assets/sounds/delete.wav'),
+  undo: require('../../assets/sounds/undo.wav'),
+  click: require('../../assets/sounds/click.wav'),
+  fanfare: require('../../assets/sounds/fanfare.wav'),
+  timer: require('../../assets/sounds/timer.wav'),
 };
 
-const AMBIENT_ASSETS: Record<string, any> = {
+const VOLUME: Record<string, number> = { click: 0.3, undo: 0.35, delete: 0.45, timer: 0.5 };
+
+const AMBIENT_ASSETS: Record<string, number> = {
   river: require('../../assets/sounds/river.mp3'),
   forest: require('../../assets/sounds/forest.mp3'),
   lofi: require('../../assets/sounds/lofi.mp3'),
@@ -47,9 +49,8 @@ export const SoundPlayer: React.FC = () => {
         const player = createAudioPlayer(soundAsset);
         playerRef.current = player;
 
-        if (soundTrigger.type === 'fanfare' || soundTrigger.type === 'complete') player.volume = 0.3;
-        else if (soundTrigger.type === 'click') player.volume = 0.1;
-        else player.volume = 0.2;
+        // The files share one peak level, so the loudness of each sound is set here
+        player.volume = VOLUME[soundTrigger.type] ?? 0.4;
 
         player.play();
       } catch (error) {

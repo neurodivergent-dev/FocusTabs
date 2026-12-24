@@ -1,101 +1,32 @@
 import React, { useState, useRef, useMemo } from 'react';
-import {
-  StyleSheet,
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  FlatList,
-  KeyboardAvoidingView,
-  Platform,
-  ActivityIndicator,
-  StatusBar,
-  Keyboard,
-  Alert,
-  Linking
-} from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Keyboard, Linking, NativeScrollEvent, NativeSyntheticEvent, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTheme } from '../components/ThemeProvider';
 import { useTranslation } from 'react-i18next';
-import { Send, Sparkles, User, Bot, AlertCircle, Trash2, ChevronDown, CheckCircle2, Circle, X, Copy, CheckCheck } from 'lucide-react-native';
+import { ChevronDown } from 'lucide-react-native';
+import * as Clipboard from 'expo-clipboard';
+import * as FileSystem from 'expo-file-system/legacy';
+import * as Haptics from 'expo-haptics';
+import * as Sharing from 'expo-sharing';
+import { font, radius, space, type, useDesign } from '../constants/design';
+import { CustomAlert } from '../components/CustomAlert';
+import { KeyboardSpace } from '../components/KeyboardSpace';
+import { MarkdownText } from '../components/MarkdownText';
+import { Note, ScreenHeader } from '../components/Screen';
+import { Key } from '../components/device/Key';
+import { Tick } from '../components/device/Tick';
 import { aiService } from '../services/aiService';
 import { soundService } from '../services/SoundService';
-import { useAIStore, ChatMessage } from '../store/aiStore';
+import { useAIStore, isCoachReady, ChatMessage } from '../store/aiStore';
 import { useDailyGoalsStore } from '../store/dailyGoalsStore';
-import { MarkdownText } from '../components/MarkdownText';
-import { CustomAlert } from '../components/CustomAlert';
-import { BackgroundEffects } from '../components/BackgroundEffects';
-import * as Haptics from 'expo-haptics';
-import { LinearGradient } from 'expo-linear-gradient';
-import { useThemeStore } from '../store/themeStore';
 import { useLanguageStore } from '../store/languageStore';
-import Animated, { FadeInUp, FadeInDown, useAnimatedStyle, withTiming, useDerivedValue, useSharedValue, withRepeat, withDelay, FadeIn, FadeOut } from 'react-native-reanimated';
-import * as FileSystem from 'expo-file-system/legacy';
-import * as Sharing from 'expo-sharing';
-import { exportData, dataToJSON } from '../utils/backup';
-import * as Clipboard from 'expo-clipboard';
 import { useSettingsStore } from '../store/settingsStore';
-
-const TypingIndicator = ({ colors, isDarkMode }: { colors: any, isDarkMode: boolean }) => {
-  const { t } = useTranslation();
-  
-  const Dot = ({ delay }: { delay: number }) => {
-    const scale = useSharedValue(1);
-
-    React.useEffect(() => {
-      scale.value = withRepeat(
-        withDelay(
-          delay,
-          withTiming(1.5, { duration: 600 })
-        ),
-        -1,
-        true
-      );
-    }, []);
-
-    const animatedStyle = useAnimatedStyle(() => ({
-      transform: [{ scale: scale.value }],
-      opacity: withTiming(scale.value > 1.2 ? 1 : 0.5, { duration: 300 }),
-    }));
-
-    return (
-      <Animated.View 
-        style={[
-          styles.typingDot, 
-          { backgroundColor: colors.primary },
-          animatedStyle
-        ]} 
-      />
-    );
-  };
-
-  return (
-    <Animated.View 
-      entering={FadeIn.duration(300)}
-      exiting={FadeOut.duration(300)}
-      style={[
-        styles.premiumTypingContainer, 
-        { 
-          backgroundColor: isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)',
-          borderColor: colors.primary + '30'
-        }
-      ]}
-    >
-      <View style={styles.typingDotsRow}>
-        <Dot delay={0} />
-        <Dot delay={200} />
-        <Dot delay={400} />
-      </View>
-      <Text style={[styles.premiumTypingText, { color: colors.text }]}>{t('settings.ai.chat.typing')}</Text>
-    </Animated.View>
-  );
-};
+import { useThemeStore } from '../store/themeStore';
+import { exportData, dataToJSON } from '../utils/backup';
 
 const AIChatScreen = () => {
-  const { colors, isDarkMode } = useTheme();
+  const d = useDesign();
   const { t, i18n } = useTranslation();
-  const { apiKey, groqApiKey, isAIEnabled, chatMessages, addChatMessage, deleteChatMessage, deleteChatMessages, clearChatMessages, customSystemPrompt, setCustomSystemPrompt, chatSoundsEnabled, chatSoundType } = useAIStore();
+  const { chatMessages, addChatMessage, deleteChatMessages, clearChatMessages, customSystemPrompt, setCustomSystemPrompt, chatSoundsEnabled, chatSoundType } = useAIStore();
   const addGoal = useDailyGoalsStore(state => state.addGoal);
   const deleteGoal = useDailyGoalsStore(state => state.deleteGoal);
   const clearGoals = useDailyGoalsStore(state => state.clearGoals);
@@ -104,21 +35,16 @@ const AIChatScreen = () => {
   const decomposeGoal = useDailyGoalsStore(state => state.decomposeGoal);
   const updateSubTask = useDailyGoalsStore(state => state.updateSubTask);
   const deleteSubTask = useDailyGoalsStore(state => state.deleteSubTask);
-  const activeTimerGoalId = useDailyGoalsStore(state => state.activeTimerGoalId);
   const setIsDarkMode = useThemeStore(state => state.setIsDarkMode);
   const setThemeId = useThemeStore(state => state.setThemeId);
   const setLanguage = useLanguageStore(state => state.setLanguage);
   const resetLanguage = useLanguageStore(state => state.resetState);
   const setSoundsEnabled = useThemeStore(state => state.setSoundsEnabled);
-  const setBackgroundEffect = useThemeStore(state => state.setBackgroundEffect);
-  const addCustomTheme = useThemeStore(state => state.addCustomTheme);
-  const setCustomBackgroundConfig = useThemeStore(state => state.setCustomBackgroundConfig);
-  const ambientSound = useThemeStore(state => state.ambientSound);
   const setAmbientSound = useThemeStore(state => state.setAmbientSound);
   const setUnlimitedGoalsEnabled = useSettingsStore(state => state.setUnlimitedGoalsEnabled);
-  const { isZenMode, setIsZenMode } = useThemeStore();
-  const insets = useSafeAreaInsets();
+  const setIsZenMode = useThemeStore(state => state.setIsZenMode);
 
+  const hasCoach = useAIStore(isCoachReady);
   const [inputText, setInputText] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [showScrollToBottom, setShowScrollToBottom] = useState(false);
@@ -128,7 +54,7 @@ const AIChatScreen = () => {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const flatListRef = useRef<FlatList>(null);
 
-  const handleScroll = (event: any) => {
+  const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const offsetY = event.nativeEvent.contentOffset.y;
     const contentHeight = event.nativeEvent.contentSize.height;
     const layoutHeight = event.nativeEvent.layoutMeasurement.height;
@@ -162,17 +88,6 @@ const AIChatScreen = () => {
     }));
   }, [chatMessages]);
 
-  const zenOpacity = useDerivedValue(() => withTiming(isZenMode ? 0 : 1, { duration: 500 }));
-  const zenUIStyle = useAnimatedStyle(() => ({
-    opacity: zenOpacity.value,
-    transform: [{ translateY: withTiming(isZenMode ? 20 : 0, { duration: 500 }) }],
-  }));
-
-  const toggleZenMode = () => {
-    setIsZenMode(!isZenMode);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  };
-
   const playChatSound = (type: 'send' | 'receive') => {
     if (!chatSoundsEnabled) return;
 
@@ -190,10 +105,7 @@ const AIChatScreen = () => {
 
   const handleSend = async () => {
     if (!inputText.trim() || isLoading) return;
-    if (!(apiKey || groqApiKey) || !isAIEnabled) {
-      alert(t('settings.ai.chat.noApiKey'));
-      return;
-    }
+    if (!hasCoach) return;
 
     // Context'i tam gönderim anında store'dan çekerek re-render döngüsünü kırıyoruz ve donmayı önlüyoruz
     const storeState = useDailyGoalsStore.getState();
@@ -228,7 +140,7 @@ const AIChatScreen = () => {
     const isYesterdaySuccess = yesterdayData && yesterdayData.totalCount > 0 && yesterdayData.percentage >= 70;
 
     if (isTodaySuccess || isYesterdaySuccess) {
-      let checkDate = isTodaySuccess ? new Date() : yesterdayDate;
+      const checkDate = isTodaySuccess ? new Date() : yesterdayDate;
       const safetyLimit = 365; // Sonsuz döngü koruması
       let iterations = 0;
       while (iterations < safetyLimit) {
@@ -368,10 +280,7 @@ const AIChatScreen = () => {
             if (data && data.goalId) {
               startGoalTimer(data.goalId, data.duration);
               cleanResponse = cleanResponse.replace(timerMatch.regex, '').trim();
-              // Hemen Timer ekranına yönlendir
-              setTimeout(() => {
-                router.push('/timer');
-              }, 5000);
+              // HomeScreen opens the focus screen when a timer starts
             }
           } catch (e) { console.error("Timer Action Error:", e); }
         }
@@ -523,19 +432,6 @@ const AIChatScreen = () => {
           );
         }
 
-        // Arka Plan Efekti (Background Effect) Aksiyonu
-        const effectMatch = findAction('SET_BACKGROUND_EFFECT');
-        if (effectMatch) {
-          try {
-            const data = parseActionData(effectMatch.data);
-            if (data && data.effect) {
-              setBackgroundEffect(data.effect);
-              cleanResponse = cleanResponse.replace(effectMatch.regex, '').trim();
-              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            }
-          } catch (e) { console.error("Set Effect Error:", e); }
-        }
-
         // Ortam Sesi (Ambient Sound) Aksiyonu
         const currentAmbientMatch = findAction('SET_AMBIENT');
         if (currentAmbientMatch) {
@@ -547,20 +443,6 @@ const AIChatScreen = () => {
               Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             }
           } catch (e) { console.error("Set Ambient Error:", e); }
-        }
-
-        // Özel Arka Plan (Custom Background) Aksiyonu
-        const customBgMatch = findAction('SET_CUSTOM_BACKGROUND');
-        if (customBgMatch) {
-          try {
-            const data = parseActionData(customBgMatch.data);
-            if (data) {
-              console.log("[AI ACTION] Setting Custom Background:", data);
-              setCustomBackgroundConfig(data);
-              cleanResponse = cleanResponse.replace(customBgMatch.regex, '').trim();
-              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            }
-          } catch (e) { console.error("Set Custom Background Error:", e); }
         }
 
         // Veri Dışa Aktarma (Export Data) Aksiyonu
@@ -600,27 +482,6 @@ const AIChatScreen = () => {
               }, 5000);
             }
           } catch (e) { console.error("Navigate Action Error:", e); }
-        }
-
-        // Tema Oluşturma (Create Theme) Aksiyonu
-        const createThemeMatch = findAction('CREATE_THEME');
-        if (createThemeMatch) {
-          try {
-            const data = parseActionData(createThemeMatch.data);
-            if (data && (data.lightColors || data.darkColors || data.colors)) {
-              const baseColors = data.colors || data.darkColors || data.lightColors;
-              const newTheme = {
-                id: 'custom-ai',
-                name: data.name || 'AI Magic',
-                colors: baseColors,
-                lightColors: data.lightColors || undefined,
-                darkColors: data.darkColors || undefined
-              };
-              addCustomTheme(newTheme as any);
-              cleanResponse = cleanResponse.replace(createThemeMatch.regex, '').trim();
-              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            }
-          } catch (e) { console.error("Create Theme Error:", e); }
         }
 
         // Uygulamayı Değerlendir (Rate App) Aksiyonu
@@ -762,6 +623,8 @@ const AIChatScreen = () => {
     setDeleteMessageAlertVisible(true);
   };
 
+  const speaker = (role: ChatMessage['role']) => t(role === 'user' ? 'settings.ai.chat.you' : 'settings.ai.chat.title');
+
   const handleCopySelected = async () => {
     if (selectedIds.length === 0) return;
     
@@ -771,8 +634,8 @@ const AIChatScreen = () => {
       .sort((a, b) => a.timestamp - b.timestamp);
     
     const combinedText = selectedMessages
-      .map(m => `${m.role === 'user' ? '👤 ME' : '🤖 AI'}: ${m.text}`)
-      .join('\n\n---\n\n');
+      .map(m => `${speaker(m.role)}: ${m.text}`)
+      .join('\n\n');
     
     await Clipboard.setStringAsync(combinedText);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -797,238 +660,102 @@ const AIChatScreen = () => {
   };
 
   const renderMessage = ({ item }: { item: ChatMessage }) => {
-    const isAi = item.role === 'model';
     const isSelected = selectedIds.includes(item.id);
-
+    const canSelect = item.id !== 'welcome';
     return (
-      <Animated.View
-        entering={isAi ? FadeInUp.delay(100) : FadeInDown}
-        style={[
-          styles.messageWrapper,
-          isAi ? styles.aiMessageWrapper : styles.userMessageWrapper,
-          isSelectionMode && { maxWidth: '100%', width: '100%' }
-        ]}
+      <Pressable
+        onLongPress={() => handleDeleteMessage(item.id)}
+        onPress={isSelectionMode ? () => toggleSelection(item.id) : undefined}
+        accessibilityHint={canSelect ? t('settings.ai.chat.selectHint') : undefined}
+        accessibilityState={isSelectionMode ? { selected: isSelected } : undefined}
+        style={[styles.message, { borderColor: d.line }, isSelected && { backgroundColor: d.panel }]}
       >
-        {isSelectionMode && item.id !== 'welcome' && (
-          <TouchableOpacity 
-            onPress={() => toggleSelection(item.id)}
-            style={styles.selectionCircle}
-          >
-            {isSelected ? (
-              <CheckCircle2 size={22} color={colors.primary} fill={colors.primary + '20'} />
-            ) : (
-              <Circle size={22} color={colors.subText + '40'} />
-            )}
-          </TouchableOpacity>
-        )}
-
-        <View style={!isAi && { flexDirection: 'row-reverse', flex: 1, justifyContent: 'flex-start' }}>
-          <View style={[
-            styles.avatar,
-            { backgroundColor: isAi ? colors.primary + '20' : colors.secondary + '20' }
-          ]}>
-            {isAi ? <Bot size={16} color={colors.primary} /> : <User size={16} color={colors.secondary} />}
-          </View>
-          <TouchableOpacity 
-            activeOpacity={0.9}
-            onLongPress={() => handleDeleteMessage(item.id)}
-            onPress={() => isSelectionMode ? toggleSelection(item.id) : null}
-            style={[
-              styles.messageBubble,
-              {
-                backgroundColor: isAi
-                  ? (isDarkMode ? 'rgba(255,255,255,0.05)' : '#F0F0F0')
-                  : colors.primary,
-                borderBottomLeftRadius: isAi ? 4 : 20,
-                borderBottomRightRadius: isAi ? 20 : 4,
-                borderWidth: isSelected ? 1 : 0,
-                borderColor: colors.primary + '60',
-              },
-              isSelectionMode && { maxWidth: '80%' }
-            ]}
-          >
-            <MarkdownText
-              content={item.text}
-              baseColor={isAi ? colors.text : '#FFFFFF'}
-              style={styles.messageText}
-            />
-          </TouchableOpacity>
+        <View style={styles.speaker}>
+          <Text style={[styles.name, { color: d.sub }]}>{speaker(item.role)}</Text>
+          {isSelectionMode && canSelect && <Tick on={isSelected} size={24} />}
         </View>
-      </Animated.View>
+        <MarkdownText content={item.text} baseColor={d.ink} style={styles.text} />
+      </Pressable>
     );
   };
 
+  const action = (label: string, onPress: () => void, color = d.ink) => (
+    <Pressable key={label} onPress={onPress} accessibilityRole="button" style={styles.action}>
+      <Text style={[styles.name, { color }]}>{label}</Text>
+    </Pressable>
+  );
+
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <BackgroundEffects />
-      <StatusBar
-        barStyle={isDarkMode ? "light-content" : "dark-content"}
-        backgroundColor="transparent"
-        translucent
-      />
-      <Animated.View 
-        style={[styles.flex, zenUIStyle]}
-        pointerEvents={isZenMode ? 'none' : 'auto'}
-      >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={styles.flex}
-          keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
-        >
-        {/* Header */}
-        <LinearGradient
-          colors={isSelectionMode ? [colors.card, colors.card] : [colors.primary, colors.secondary || colors.primary]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={[styles.header, {
-            paddingTop: insets.top + 16,
-            paddingBottom: 24,
-            borderBottomWidth: isSelectionMode ? 1 : 0,
-            borderBottomColor: colors.border,
-          }]}
-        >
-          {/* Decorative background elements (Only in normal mode) */}
-          {!isSelectionMode && (
-            <>
-              <View style={styles.headerDecorationCircle1} />
-              <View style={styles.headerDecorationCircle2} />
-            </>
-          )}
-
-          <View style={styles.headerContent}>
-            {isSelectionMode ? (
-              <>
-                <View style={styles.headerTitleContainer}>
-                  <TouchableOpacity onPress={clearSelection} style={styles.clearSelectionButton}>
-                    <X size={20} color={colors.text} />
-                  </TouchableOpacity>
-                  <Text style={[styles.headerTitle, { color: colors.text }]}>
-                    {selectedIds.length} {t('common.selected') || 'Selected'}
-                  </Text>
-                </View>
-                <View style={styles.headerSelectionActions}>
-                  <TouchableOpacity onPress={handleSelectAll} style={styles.selectionActionButton}>
-                    <CheckCheck size={20} color={colors.primary} />
-                  </TouchableOpacity>
-                  <TouchableOpacity onPress={handleCopySelected} style={styles.selectionActionButton}>
-                    <Copy size={20} color={colors.primary} />
-                  </TouchableOpacity>
-                  <TouchableOpacity onPress={confirmDeleteSelected} style={styles.selectionActionButton}>
-                    <Trash2 size={20} color={colors.error} />
-                  </TouchableOpacity>
-                </View>
-              </>
-            ) : (
-              <>
-                <View style={styles.headerTitleContainer}>
-                  <View style={styles.iconBadge}>
-                    <Sparkles size={20} color="#FFFFFF" />
-                  </View>
-                  <View>
-                    <Text style={styles.headerTitle}>{t('settings.ai.chat.title')}</Text>
-                    <Text style={styles.headerSubtitle}>{t('app.slogan')}</Text>
-                  </View>
-                </View>
-                <TouchableOpacity onPress={clearChat} style={styles.clearButton}>
-                  <View style={styles.clearButtonInner}>
-                    <Trash2 size={18} color="#FFFFFF" />
-                  </View>
-                </TouchableOpacity>
-              </>
-            )}
-          </View>
-        </LinearGradient>
-
-        {!(apiKey || groqApiKey) || !isAIEnabled ? (
-          <View style={styles.emptyState}>
-            <AlertCircle size={48} color={colors.warning} opacity={0.5} />
-            <Text style={[styles.emptyStateText, { color: colors.subText }]}>
-              {t('settings.ai.chat.noApiKey')}
-            </Text>
-          </View>
-        ) : (
+    <KeyboardSpace style={[styles.flex, { backgroundColor: d.body }]}>
+      <ScreenHeader
+        title={isSelectionMode ? t('settings.ai.chat.selected', { count: selectedIds.length }) : t('settings.ai.chat.title')}
+        right={isSelectionMode ? (
           <>
+            {action(t('settings.ai.chat.all'), handleSelectAll)}
+            {action(t('settings.ai.chat.copy'), handleCopySelected)}
+            {action(t('common.delete'), confirmDeleteSelected, d.danger)}
+            {action(t('common.cancel'), clearSelection)}
+          </>
+        ) : chatMessages.length > 0 && action(t('settings.ai.chat.clear'), clearChat)}
+      />
+
+      {!hasCoach ? (
+        <View style={styles.empty}>
+          <Note>{t('settings.ai.chat.noApiKey')}</Note>
+          <Key accent label={t('settings.ai.providers.title')} onPress={() => router.push('/providers')} style={styles.setup} />
+        </View>
+      ) : (
+        <>
+          <View style={styles.flex}>
             <FlatList
               ref={flatListRef}
               data={displayMessages}
               renderItem={renderMessage}
               keyExtractor={item => item.id}
-              contentContainerStyle={styles.listContent}
               onContentSizeChange={() => {
-                if (!showScrollToBottom) {
-                  flatListRef.current?.scrollToEnd({ animated: true });
-                }
+                if (!showScrollToBottom) flatListRef.current?.scrollToEnd({ animated: true });
               }}
               onLayout={() => flatListRef.current?.scrollToEnd({ animated: true })}
               onScroll={handleScroll}
               scrollEventThrottle={16}
               keyboardDismissMode="on-drag"
             />
-
             {showScrollToBottom && (
-              <Animated.View 
-                entering={FadeInDown.duration(200)} 
-                exiting={FadeInDown.duration(200)}
-                style={styles.scrollToBottomContainer}
-              >
-                <TouchableOpacity
-                  onPress={scrollToBottom}
-                  style={[styles.scrollToBottomButton, { backgroundColor: colors.card }]}
-                >
-                  <ChevronDown size={20} color={colors.primary} />
-                </TouchableOpacity>
-              </Animated.View>
+              <Key tight label={t('settings.ai.chat.latest')} onPress={scrollToBottom} height={48} style={styles.latest}>
+                <ChevronDown size={20} color={d.ink} />
+              </Key>
             )}
+          </View>
 
-            {isLoading && (
-              <TypingIndicator colors={colors} isDarkMode={isDarkMode} />
-            )}
-
-            <View style={[styles.inputContainer, { borderTopColor: colors.border, backgroundColor: colors.background }]}>
-              <View style={[styles.inputWrapper, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.05)' : '#F0F0F0' }]}>
-                <TextInput
-                  style={[styles.input, { color: colors.text }]}
-                  placeholder={t('settings.ai.chat.placeholder')}
-                  placeholderTextColor={colors.subText}
-                  value={inputText}
-                  onChangeText={setInputText}
-                  multiline
-                  maxLength={500}
-                />
-                <TouchableOpacity
-                  onPress={handleSend}
-                  disabled={!inputText.trim() || isLoading}
-                  style={[
-                    styles.sendButton,
-                    { backgroundColor: inputText.trim() && !isLoading ? colors.primary : colors.subText + '30' }
-                  ]}
-                >
-                  <Send size={18} color="#FFFFFF" />
-                </TouchableOpacity>
-              </View>
+          {isLoading && (
+            <View style={styles.typing} accessibilityLiveRegion="polite">
+              <ActivityIndicator size="small" color={d.sub} />
+              <Text style={[styles.name, { color: d.sub }]}>{t('settings.ai.chat.typing')}</Text>
             </View>
-          </>
-        )}
-        </KeyboardAvoidingView>
-      </Animated.View>
+          )}
 
-      {isZenMode && (
-        <>
-          <TouchableOpacity 
-            activeOpacity={1}
-            onPress={toggleZenMode}
-            style={StyleSheet.absoluteFillObject}
-          />
-          <Animated.View 
-            entering={FadeIn.duration(800)} 
-            exiting={FadeOut.duration(500)}
-            style={[styles.zenReturnContainer, { bottom: insets.bottom + 40 }]}
-            pointerEvents="none"
-          >
-            <Text style={[styles.zenReturnText, { color: 'rgba(255, 255, 255, 0.4)' }]}>
-              {i18n.language === 'tr' ? 'Dokun ve Geri Dön' : 'Tap to Return'}
-            </Text>
-          </Animated.View>
+          <View style={[styles.composer, { borderColor: d.line }]}>
+            <TextInput
+              style={[styles.input, { color: d.ink, backgroundColor: d.panel, borderColor: d.line }]}
+              placeholder={t('settings.ai.chat.placeholder')}
+              accessibilityLabel={t('settings.ai.chat.placeholder')}
+              placeholderTextColor={d.sub}
+              selectionColor={d.accent}
+              value={inputText}
+              onChangeText={setInputText}
+              multiline
+              maxLength={500}
+            />
+            <Key
+              accent
+              tight
+              label={t('settings.ai.chat.send')}
+              onPress={handleSend}
+              disabled={!inputText.trim() || isLoading}
+              height={54}
+              style={styles.send}
+            />
+          </View>
         </>
       )}
 
@@ -1046,7 +773,6 @@ const AIChatScreen = () => {
         }}
         onCancel={() => setClearChatAlertVisible(false)}
       />
-
       <CustomAlert
         visible={deleteMessageAlertVisible}
         title={t('common.delete')}
@@ -1065,242 +791,27 @@ const AIChatScreen = () => {
           setDeleteMessageAlertVisible(false);
         }}
       />
-    </View>
+    </KeyboardSpace>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  flex: {
-    flex: 1,
-  },
-  header: {
-    paddingHorizontal: 20,
-    position: 'relative',
-    overflow: 'hidden',
-    borderBottomLeftRadius: 32,
-    borderBottomRightRadius: 32,
-    elevation: 8,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-  },
-  headerDecorationCircle1: {
-    position: 'absolute',
-    top: -40,
-    right: -20,
-    width: 140,
-    height: 140,
-    borderRadius: 70,
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
-  },
-  headerDecorationCircle2: {
-    position: 'absolute',
-    bottom: -30,
-    left: -40,
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  headerContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    zIndex: 1,
-  },
-  headerTitleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  iconBadge: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  headerTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: -0.5,
-  },
-  headerSubtitle: {
-    fontSize: 12,
-    color: 'rgba(255, 255, 255, 0.8)',
-    fontWeight: '600',
-  },
-  clearButton: {
-    padding: 4,
-  },
-  clearButtonInner: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  listContent: {
-    padding: 20,
-    paddingBottom: 10,
-  },
-  messageWrapper: {
-    flexDirection: 'row',
-    marginBottom: 20,
-    maxWidth: '85%',
-  },
-  aiMessageWrapper: {
-    alignSelf: 'flex-start',
-  },
-  userMessageWrapper: {
-    alignSelf: 'flex-end',
-    flexDirection: 'row-reverse',
-  },
-  avatar: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginHorizontal: 8,
-  },
-  messageBubble: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 20,
-    maxWidth: '100%',
-  },
-  selectionCircle: {
-    paddingRight: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  clearSelectionButton: {
-    marginRight: 16,
-  },
-  headerSelectionActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  selectionActionButton: {
-    padding: 8,
-    borderRadius: 8,
-    backgroundColor: 'rgba(0,0,0,0.03)',
-  },
-  deleteSelectionButton: {
-    padding: 8,
-  },
-  messageText: {
-    fontSize: 15,
-    lineHeight: 22,
-  },
-  inputContainer: {
-    paddingHorizontal: 20,
-    paddingVertical: 15,
-    borderTopWidth: 1,
-  },
-  inputWrapper: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    borderRadius: 25,
-    paddingHorizontal: 15,
-    paddingVertical: 8,
-  },
+  flex: { flex: 1 },
+  message: { paddingHorizontal: space.l, paddingVertical: space.m, borderBottomWidth: 1 },
+  speaker: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 24, marginBottom: 2 },
+  name: { fontFamily: font.bold, fontSize: type.label },
+  text: { fontFamily: font.regular, fontSize: type.body, lineHeight: 25 },
+  action: { minHeight: 48, paddingLeft: space.m, justifyContent: 'center' },
+  empty: { paddingHorizontal: space.l, gap: space.l },
+  setup: { alignSelf: 'flex-start', minWidth: 180 },
+  latest: { position: 'absolute', right: space.l, bottom: space.m, width: 48 },
+  typing: { flexDirection: 'row', alignItems: 'center', gap: space.s, paddingHorizontal: space.l, paddingVertical: space.m },
+  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: space.s, padding: space.m, borderTopWidth: 1 },
   input: {
-    flex: 1,
-    maxHeight: 100,
-    paddingTop: 8,
-    paddingBottom: 8,
-    fontSize: 16,
+    flex: 1, minHeight: 50, maxHeight: 130, borderWidth: 1, borderRadius: radius, paddingHorizontal: space.m, paddingVertical: 12,
+    fontFamily: font.regular, fontSize: type.body,
   },
-  sendButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginLeft: 10,
-    marginBottom: 2,
-  },
-  premiumTypingContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 20,
-    marginLeft: 20,
-    marginBottom: 15,
-    borderWidth: 1,
-    gap: 12,
-  },
-  typingDotsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  typingDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  premiumTypingText: {
-    fontSize: 12,
-    fontWeight: '600',
-    opacity: 0.8,
-    letterSpacing: 0.5,
-  },
-  emptyState: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 40,
-  },
-  emptyStateText: {
-    marginTop: 16,
-    textAlign: 'center',
-    fontSize: 15,
-    lineHeight: 22,
-  },
-  scrollToBottomContainer: {
-    position: 'absolute',
-    bottom: 90,
-    right: 20,
-    zIndex: 10,
-  },
-  scrollToBottomButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-  },
-  zenReturnContainer: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-    zIndex: 1001,
-  },
-  zenReturnText: {
-    fontSize: 14,
-    fontWeight: '500',
-    letterSpacing: 2,
-    textTransform: 'uppercase',
-  },
+  send: { width: 92 },
 });
 
 export default AIChatScreen;

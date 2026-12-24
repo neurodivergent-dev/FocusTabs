@@ -1,6 +1,7 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
-import { useAIStore } from "../store/aiStore";
-import { groqService } from "./groqService";
+import { getProvider } from "../constants/providers";
+import { useAIStore, providerSettings } from "../store/aiStore";
+import { askProvider } from "./llm";
 
 class AIService {
   private genAI: GoogleGenerativeAI | null = null;
@@ -19,12 +20,13 @@ class AIService {
     }
   }
 
-  private readonly MODEL_NAME = "gemini-2.5-flash";
-  private readonly FALLBACK_MODEL = "gemini-1.5-flash";
+  private readonly MODEL_NAME = getProvider("gemini").model;
+  private readonly FALLBACK_MODEL = "gemini-3.6-flash";
 
   // Genel istek fonksiyonu (Hata yönetimi ve kota kontrolü ile)
   private async requestAI(prompt: string, cacheKey: string, forceRefresh = false, useFallback = false): Promise<string> {
-    const { activeProvider, groqModel } = useAIStore.getState();
+    const state = useAIStore.getState();
+    const provider = getProvider(state.activeProvider);
     const now = Date.now();
 
     // 1. Önbellek kontrolü
@@ -37,10 +39,13 @@ class AIService {
       return this.cache[cacheKey]?.msg || "";
     }
 
-    if (activeProvider === 'groq') {
+    if (provider.api !== 'gemini') {
+      if (!state.isAIEnabled) return "";
       try {
-        console.log(`[AI SERVICE] Groq'a istek gönderiliyor (${groqModel})...`);
-        const text = await groqService.chat(prompt, [], "You are a helpful productivity assistant. Respond ONLY with the requested text, no chatter.", groqModel);
+        const answer = await askProvider(provider, providerSettings(state, provider.id),
+          "You are a helpful productivity assistant. Respond ONLY with the requested text, no chatter.",
+          [{ role: "user", content: prompt }]);
+        const text = answer.replace(/^"|"$/g, '');
 
         if (text) {
           this.cache[cacheKey] = { msg: text, time: now };
@@ -48,7 +53,7 @@ class AIService {
         }
         return text;
       } catch (e) {
-        console.error("Groq Request Error:", e);
+        console.error(`${provider.name} request error:`, e);
         return "";
       }
     }
@@ -58,9 +63,8 @@ class AIService {
     if (!this.genAI) return "";
 
     try {
-      console.log(`[AI SERVICE] Gemini'ye istek gönderiliyor (${useFallback ? this.FALLBACK_MODEL : this.MODEL_NAME})...`);
       this.lastRequestTime = now;
-      const model = this.genAI.getGenerativeModel({ model: useFallback ? this.FALLBACK_MODEL : this.MODEL_NAME });
+      const model = this.genAI.getGenerativeModel({ model: useFallback ? this.FALLBACK_MODEL : state.models?.gemini || this.MODEL_NAME });
 
       const result = await model.generateContent(prompt);
       const response = await result.response;
@@ -200,8 +204,9 @@ class AIService {
 
   // AI Chatbot fonksiyonu
   async chat(message: string, history: { role: string, parts: { text: string }[] }[], goalContext: string, language: string = 'en', customPrompt?: string | null): Promise<string> {
-    const { activeProvider, groqModel } = useAIStore.getState();
-    const { isUnlimitedGoalsEnabled, userName } = require('../store/settingsStore').useSettingsStore.getState();
+    const state = useAIStore.getState();
+    const provider = getProvider(state.activeProvider);
+    const { isUnlimitedGoalsEnabled } = require('../store/settingsStore').useSettingsStore.getState();
 
     try {
       // Get current user local time and date info
@@ -250,7 +255,6 @@ class AIService {
         - Current Timezone: ${timeZone}
         - Reference for "tomorrow": ${tomorrowISO}
         - Unlimited Goals Mode: ${isUnlimitedGoalsEnabled ? 'ENABLED (Ignore 3-goal limit)' : 'DISABLED (Respect 3-goal limit)'}
-        - User's Name: ${userName || 'User'} (Always address the user by their name in a professional but friendly way)
 
         GOAL CONTEXT:
         You have access to the user's current goals and subtasks:
@@ -291,7 +295,7 @@ class AIService {
 
         9. SET APP THEME: Append this to change the color theme.
            - Format: [ACTION:SET_APP_THEME:{"themeId": "ID"}]
-              - Available IDs: default, neon, matrix, plasma, sunset, ocean, gold, forest, nova, zenith, cosmos, nebula, supernova, galaxy, void, universe, dimension-x, atlantis, sakura, vaporwave, enchanted, ottoman, vampire, midnight, dragon, ice, dna, amber, peacock, scorpion, phantom, exquisite, bordeaux, emerald.
+              - Available IDs: default (orange), yellow, green, blue, grey. These are the only color themes. Custom themes and background effects do not exist.
 
         10. SET LANGUAGE: Append this to change the app language.
             - Format: [ACTION:SET_LANGUAGE:{"lang": "tr|en"}]
@@ -301,9 +305,6 @@ class AIService {
 
         12. RESET ALL DATA: Append this if the user wants to WIPE or RESET everything.
             - Format: [ACTION:RESET_ALL_DATA]
-
-        13. SET BACKGROUND EFFECT: Append this to change background visual effect.
-            - Format: [ACTION:SET_BACKGROUND_EFFECT:{"effect": "none|bokeh|quantum|waves|crystals|tesseract|aurora|matrix|vortex|grid|silk|prism"}]
 
         14. EXPORT DATA: Append this if the user wants to export or backup their data as JSON.
             - Format: [ACTION:EXPORT_DATA]
@@ -323,22 +324,13 @@ class AIService {
             - Format: [ACTION:CLEAR_CHAT]
             - A confirmation will be shown to the user.
 
-        19. CREATE THEME: Create a custom theme with both Light and Dark mode versions.
-            - Format: [ACTION:CREATE_THEME:{"name": "...", "lightColors": {"primary": "#...", "secondary": "#...", "background": "#...", "card": "#...", "text": "#...", "subText": "#...", "border": "#...", "success": "#...", "warning": "#...", "error": "#...", "info": "#..."}, "darkColors": {"primary": "#...", "secondary": "#...", "background": "#...", "card": "#...", "text": "#...", "subText": "#...", "border": "#...", "success": "#...", "warning": "#...", "error": "#...", "info": "#..."}}]
-            - KEY RULE: Keep the primary and secondary colors CONSISTENT across both light and dark versions to maintain the theme's identity. Only change background, card, and text colors to provide proper contrast for each mode.
-            - CLEANLINESS: DO NOT list HEX codes, card colors, or technical details in your conversational message. Just describe the theme's vibe and confirm it's been applied.
-        
-        20. SET_CUSTOM_BACKGROUND: Append this to create a unique AI-driven background.
-            - Format: [ACTION:SET_CUSTOM_BACKGROUND:{"type": "particles|shapes|waves|circles|squares|cubes|wireframe", "count": number, "speed": number, "color": "HEX", "size": number}]
-            - IMPORTANT: Use "wireframe" for a SINGLE LARGE 3D cube in the center (size: 80-120). Use "cubes" ONLY for many small floating cubes (size: 20-50). If the user says "single cube" or "large cube", ALWAYS use "wireframe".
-
         21. GENERATE_IMAGE: Use this to show a visual representation.
             - Format: [IMAGE:detailed_prompt_here]
             - Use this when the user asks for a picture, a visual, or when you want to inspire them with a cyberpunk/productivity themed artwork. Use Pollinations AI (Flux model).
 
         22. SET_ZEN_MODE: Append this to enter or exit Zen Mode (Minimalist Focus Mode).
             - Format: [ACTION:SET_ZEN_MODE:{"enabled": true|false}]
-            - This hides all UI elements except the background effects for a distraction-free experience.
+            - This hides all UI elements and shows only a large clock.
 
         23. SET_SYSTEM_PROMPT: Use this to update your own system prompt or instructions.
             - Format: [ACTION:SET_SYSTEM_PROMPT:{"prompt": "Detailed New System Instructions"}]
@@ -357,27 +349,27 @@ class AIService {
         - Purpose: Minimalist daily goal tracking with focus tools.
         - Privacy: ZERO data collection. Everything is stored LOCALLY on the device. No third-party analytics. No cloud sync unless explicitly exported.
         - Features: Daily goals, subtasks, Pomodoro timer, focus tracking, calendar view, customizable themes/effects, AI coaching.
-        - Developer: neurodivergent-dev (Melih).
+        - Developer: MetaFrame Labs.
         
         - Refine user input into professional text for goals.
         - You can ONLY perform ONE action per response.`;
 
-      if (activeProvider === 'groq') {
-        // Map history to OpenAI format.
+      if (provider.api !== 'gemini') {
         // history already contains the current message (due to addChatMessage in screen).
         // Since we pass current message as 'message' parameter, we should exclude the last item from history to avoid duplication.
-        const groqHistory = history.slice(0, -1).map(h => ({
-          role: h.role === 'model' ? 'assistant' : 'user',
+        const earlier = history.slice(0, -1).map(h => ({
+          role: h.role === 'model' ? 'assistant' as const : 'user' as const,
           content: h.parts[0].text
         }));
 
-        return groqService.chat(message, groqHistory, systemInstruction, groqModel);
+        return await askProvider(provider, providerSettings(state, provider.id), systemInstruction,
+          [...earlier, { role: 'user', content: message }]);
       } else {
         // Default Gemini implementation
         this.init();
         if (!this.genAI) return "";
         const model = this.genAI.getGenerativeModel({
-          model: this.MODEL_NAME,
+          model: state.models?.gemini || this.MODEL_NAME,
           systemInstruction: systemInstruction
         });
 

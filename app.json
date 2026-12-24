@@ -8,9 +8,9 @@
     "scheme": "focustabs",
     "userInterfaceStyle": "automatic",
     "splash": {
-      "image": "./assets/images/icon.png",
+      "image": "./assets/images/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#F3F1EB"
     },
     "assetBundlePatterns": [
       "**/*"
@@ -22,7 +22,9 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        "backgroundImage": "./assets/images/adaptive-background.png",
+        "monochromeImage": "./assets/images/monochrome-icon.png",
+        "backgroundColor": "#FF5C1A"
       },
       "package": "com.melihcandemir.focustabs"
     },
@@ -38,7 +40,7 @@
         "expo-notifications",
         {
           "icon": "./assets/images/notification-icon.png",
-          "color": "#6366f1"
+          "color": "#FF5C1A"
         }
       ],
       "expo-audio",
@@ -46,7 +48,8 @@
       "expo-asset",
       "expo-sharing",
       "expo-sqlite",
-      "expo-web-browser"
+      "expo-web-browser",
+      ["./plugins/with-android-tweaks", { "darkSplash": "#0F1015" }]
     ],
     "experiments": {
       "typedRoutes": true

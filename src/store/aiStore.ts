@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
+import { getProvider, ProviderId, PROVIDERS } from '../constants/providers';
+import type { LLMSettings } from '../services/llm';
 
 export interface ChatMessage {
   id: string;
@@ -11,10 +13,14 @@ export interface ChatMessage {
 }
 
 interface AIState {
+  /** Gemini key. The keys of the other providers are in `providerKeys`. */
   apiKey: string | null;
-  groqApiKey: string | null;
-  activeProvider: 'gemini' | 'groq';
-  groqModel: string;
+  providerKeys: Partial<Record<ProviderId, string>>;
+  /** Models the user chose instead of the default ones. */
+  models: Partial<Record<ProviderId, string>>;
+  /** Addresses of servers on the user's own network. */
+  addresses: Partial<Record<ProviderId, string>>;
+  activeProvider: ProviderId;
   isAIEnabled: boolean;
   lastCelebrationMessage: string | null;
   lastCelebrationDate: string | null;
@@ -24,10 +30,10 @@ interface AIState {
   chatSoundsEnabled: boolean;
   chatSoundType: 'pop' | 'digital' | 'minimal';
   setApiKey: (key: string | null) => Promise<void>;
-  setGroqKey: (key: string | null) => Promise<void>;
+  /** Stores what the user entered for a provider and starts using it when it is complete. */
+  saveProvider: (id: ProviderId, settings: LLMSettings) => Promise<void>;
   setPollinationsApiKey: (key: string | null) => Promise<void>;
-  setActiveProvider: (provider: 'gemini' | 'groq') => void;
-  setGroqModel: (model: string) => void;
+  setActiveProvider: (provider: ProviderId) => void;
   loadApiKey: () => Promise<void>;
   toggleAI: (enabled: boolean) => Promise<void>;
   setCelebrationCache: (message: string) => void;
@@ -44,13 +50,36 @@ const API_KEY_STORAGE_KEY = 'gemini_api_key';
 const POLLINATIONS_API_KEY_STORAGE_KEY = 'pollinations_api_key';
 const AI_ENABLED_STORAGE_KEY = 'ai_enabled_status';
 
+const keyName = (id: ProviderId) => `${id.replace('-', '_')}_api_key`;
+
+export const providerSettings = (state: AIState, id: ProviderId): LLMSettings => ({
+  key: id === 'gemini' ? state.apiKey : state.providerKeys?.[id],
+  model: state.models?.[id],
+  address: state.addresses?.[id],
+});
+
+export const isConnected = (state: AIState, id: ProviderId): boolean => {
+  const { key, address } = providerSettings(state, id);
+  return Boolean(getProvider(id).url ? key : address);
+};
+
+/** The coach is switched on and its provider is connected. */
+export const isCoachReady = (state: AIState): boolean => state.isAIEnabled && isConnected(state, state.activeProvider);
+
+/** Version 0 knew Gemini and Groq only. Groq has shut down the model that was the default. */
+export const migrateAIState = (persisted: unknown) => {
+  const { groqModel, ...kept } = { ...(persisted as { groqModel?: string } | null) };
+  return { ...kept, models: groqModel && groqModel !== 'llama-3.1-8b-instant' ? { groq: groqModel } : {} };
+};
+
 export const useAIStore = create<AIState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       apiKey: null,
-      groqApiKey: null,
+      providerKeys: {},
+      models: {},
+      addresses: {},
       activeProvider: 'gemini',
-      groqModel: 'llama-3.1-8b-instant',
       isAIEnabled: false,
       lastCelebrationMessage: null,
       lastCelebrationDate: null,
@@ -72,13 +101,22 @@ export const useAIStore = create<AIState>()(
         }
       },
 
-      setGroqKey: async (key: string | null) => {
-        if (key) {
-          await SecureStore.setItemAsync('groq_api_key', key);
-          set({ groqApiKey: key });
-        } else {
-          await SecureStore.deleteItemAsync('groq_api_key');
-          set({ groqApiKey: null });
+      saveProvider: async (id, { key, model, address }) => {
+        const provider = getProvider(id);
+        if (id === 'gemini') {
+          await get().setApiKey(key || null);
+        } else if (provider.url) {
+          if (key) await SecureStore.setItemAsync(keyName(id), key);
+          else await SecureStore.deleteItemAsync(keyName(id));
+          set((state) => ({ providerKeys: { ...state.providerKeys, [id]: key || undefined } }));
+        }
+        set((state) => ({
+          models: { ...state.models, [id]: model && model !== provider.model ? model : undefined },
+          addresses: { ...state.addresses, [id]: address || undefined },
+        }));
+        if (isConnected(get(), id)) {
+          set({ activeProvider: id });
+          await get().toggleAI(true);
         }
       },
 
@@ -92,17 +130,22 @@ export const useAIStore = create<AIState>()(
         }
       },
 
-      setActiveProvider: (provider: 'gemini' | 'groq') => set({ activeProvider: provider }),
-      setGroqModel: (model: string) => set({ groqModel: model }),
+      setActiveProvider: (provider) => set({ activeProvider: provider }),
 
       loadApiKey: async () => {
         try {
           const key = await SecureStore.getItemAsync(API_KEY_STORAGE_KEY);
-          const gKey = await SecureStore.getItemAsync('groq_api_key');
+          const providerKeys: AIState['providerKeys'] = {};
+          await Promise.all(PROVIDERS.filter(({ id, url }) => url && id !== 'gemini').map(async ({ id }) => {
+            const stored = await SecureStore.getItemAsync(keyName(id));
+            if (stored) providerKeys[id] = stored;
+          }));
           const pKey = await SecureStore.getItemAsync(POLLINATIONS_API_KEY_STORAGE_KEY);
           const enabledStatus = await SecureStore.getItemAsync(AI_ENABLED_STORAGE_KEY);
-          const isEnabled = (key || gKey) ? (enabledStatus === null ? true : enabledStatus === 'true') : false;
-          set({ apiKey: key, groqApiKey: gKey, pollinationsApiKey: pKey, isAIEnabled: isEnabled });
+          // isCoachReady checks the provider as well, so a missing key needs no special case
+          const hasKey = Boolean(key) || Object.keys(providerKeys).length > 0;
+          const isEnabled = enabledStatus === null ? hasKey : enabledStatus === 'true';
+          set({ apiKey: key, providerKeys, pollinationsApiKey: pKey, isAIEnabled: isEnabled });
         } catch (e) {
           console.error('AI ayarları yüklenemedi:', e);
         }
@@ -149,11 +192,14 @@ export const useAIStore = create<AIState>()(
     }),
     {
       name: 'ai-storage',
+      version: 1,
+      migrate: (persisted) => migrateAIState(persisted) as unknown as AIState,
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (state) => ({ 
         isAIEnabled: state.isAIEnabled,
         activeProvider: state.activeProvider,
-        groqModel: state.groqModel,
+        models: state.models,
+        addresses: state.addresses,
         lastCelebrationMessage: state.lastCelebrationMessage,
         lastCelebrationDate: state.lastCelebrationDate,
         chatMessages: state.chatMessages,

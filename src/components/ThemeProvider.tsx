@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useRef } from "react";
-import { useColorScheme, StyleSheet, View } from "react-native";
+import { Appearance, useColorScheme, StyleSheet, View } from "react-native";
 import { useThemeStore } from "../store/themeStore";
 import { ThemeOption } from "../constants/themes";
 import Animated, { 
@@ -67,12 +67,20 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
     opacity: contentOpacity.value,
   }));
 
-  // Sistem renk şeması değiştiğinde güncelle
+  // System bars, dialogs and pickers follow the theme chosen in the app
+  const overridden = useRef(false);
   useEffect(() => {
-    if (themeMode === "system" && systemColorScheme) {
-      setIsDarkMode(systemColorScheme === "dark");
-    }
-  }, [systemColorScheme, themeMode, setIsDarkMode]);
+    if (themeMode === "system" && !overridden.current) return;
+    overridden.current = themeMode !== "system";
+    Appearance.setColorScheme(themeMode === "system" ? "unspecified" : themeMode);
+  }, [themeMode]);
+
+  // Sistem renk şeması değiştiğinde güncelle. Right after a switch back to "system" the
+  // scheme is "unspecified" until Android reports a change; the current look is then right.
+  useEffect(() => {
+    if (themeMode !== "system" || (systemColorScheme !== "dark" && systemColorScheme !== "light")) return;
+    if (isDarkMode !== (systemColorScheme === "dark")) setIsDarkMode(systemColorScheme === "dark");
+  }, [systemColorScheme, themeMode, isDarkMode, setIsDarkMode]);
 
   return (
     <ThemeContext.Provider
