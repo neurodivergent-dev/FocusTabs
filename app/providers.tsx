@@ -207,7 +207,7 @@ export default function ProvidersScreen() {
           );
         })}
       </View>
-      <View style={styles.after}><Note>{t("settings.ai.keyStorage")}</Note></View>
+      <View style={styles.after}><Note>{t("settings.ai.dataSent")}</Note><Note>{t("settings.ai.keyStorage")}</Note></View>
 
       <Section title={t("settings.ai.images")}>
         <View style={[styles.panel, { backgroundColor: d.panel, borderColor: d.line }]}>
