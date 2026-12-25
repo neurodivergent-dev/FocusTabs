@@ -2,6 +2,7 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
 import { getProvider } from "../constants/providers";
 import { useAIStore, providerSettings } from "../store/aiStore";
 import { askProvider } from "./llm";
+import { dayKey } from "../utils/goals";
 
 class AIService {
   private genAI: GoogleGenerativeAI | null = null;
@@ -211,7 +212,7 @@ class AIService {
     try {
       // Get current user local time and date info
       const now = new Date();
-      const isoDate = now.toISOString().split('T')[0];
+      const isoDate = dayKey(now);
       const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
       const dayName = now.toLocaleDateString(language === 'tr' ? 'tr-TR' : 'en-US', { weekday: 'long' });
       const localTime = now.toLocaleTimeString(language === 'tr' ? 'tr-TR' : 'en-US', { hour: '2-digit', minute: '2-digit' });
@@ -219,7 +220,7 @@ class AIService {
       // Calculate tomorrow's date
       const tomorrow = new Date(now);
       tomorrow.setDate(now.getDate() + 1);
-      const tomorrowISO = tomorrow.toISOString().split('T')[0];
+      const tomorrowISO = dayKey(tomorrow);
 
       const systemInstruction = `${customPrompt || `You are an AGENTIC AI (Agentic Assistant) and an expert Productivity Coach. You are also a very professional formal friend for the "FocusTabs" user.
         You don't just talk; you are empowered to take control of the app through ACTIONS. You are the heart of the "FocusTabs" ecosystem.

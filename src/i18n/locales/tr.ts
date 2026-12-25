@@ -111,8 +111,8 @@ export default {
     insights: {
       title: 'Alışkanlıkların',
       noData: 'Üç hedef tamamlayınca burada görünür.',
-      topCategory: 'En çok hedef tamamladığın kategori',
-      productiveDay: 'Tamamlama oranının en yüksek olduğu gün',
+      topCategory: 'En çok tamamladığın kategori',
+      productiveDay: 'En verimli günün',
       morning: 'Sabah',
       morningDesc: 'Hedeflerini çoğunlukla öğleden önce bitiriyorsun.',
       night: 'Akşam',

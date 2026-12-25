@@ -111,8 +111,8 @@ export default {
     insights: {
       title: 'Your habits',
       noData: 'Shown once you have completed three goals.',
-      topCategory: 'Category with the most completed goals',
-      productiveDay: 'Day with your highest completion rate',
+      topCategory: 'Your most completed category',
+      productiveDay: 'Your most productive day',
       morning: 'Morning',
       morningDesc: 'You finish most of your goals before the afternoon.',
       night: 'Evening',
