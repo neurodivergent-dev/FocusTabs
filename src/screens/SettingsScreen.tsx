@@ -13,7 +13,7 @@ import { radius, space, useDesign } from '../constants/design';
 import { LANGUAGES } from '../i18n/i18n';
 import { soundService } from '../services/SoundService';
 import { useDailyGoalsStore } from '../store/dailyGoalsStore';
-import { useLanguageStore } from '../store/languageStore';
+import { SYSTEM_LANGUAGE, useLanguageStore } from '../store/languageStore';
 import { useOnboardingStore } from '../store/onboardingStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { useThemeStore } from '../store/themeStore';
@@ -25,7 +25,7 @@ export const SettingsScreen: React.FC = () => {
   const d = useDesign();
   const { t } = useTranslation();
   const { themeId, ambientSound, themeMode, setThemeMode, setIsDarkMode, setThemeId, soundsEnabled, setSoundsEnabled } = useThemeStore();
-  const { currentLanguage, setLanguage } = useLanguageStore();
+  const { choice: language, setLanguage } = useLanguageStore();
   const { isUnlimitedGoalsEnabled, setUnlimitedGoalsEnabled } = useSettingsStore();
   const [alert, setAlert] = useState<'reset' | 'unlimited' | null>(null);
 
@@ -79,9 +79,9 @@ export const SettingsScreen: React.FC = () => {
           />
           <View style={styles.gap} />
           <Choice
-            value={currentLanguage.startsWith('tr') ? LANGUAGES.TR : LANGUAGES.EN}
+            value={language}
             onChange={setLanguage}
-            options={[{ id: LANGUAGES.TR, label: 'Türkçe' }, { id: LANGUAGES.EN, label: 'English' }]}
+            options={[{ id: LANGUAGES.TR, label: 'Türkçe' }, { id: LANGUAGES.EN, label: 'English' }, { id: SYSTEM_LANGUAGE, label: t('settings.themeOptions.system') }]}
           />
           <View style={styles.gap} />
           <Row

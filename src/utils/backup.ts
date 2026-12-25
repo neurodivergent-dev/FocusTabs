@@ -28,7 +28,8 @@ export interface BackupData {
 export const exportData = (): BackupData => {
   const goals = useDailyGoalsStore.getState().goals;
   const theme = useThemeStore.getState();
-  const language = useLanguageStore.getState().currentLanguage;
+  const { choice, currentLanguage } = useLanguageStore.getState();
+  const language = choice ?? currentLanguage;
 
   const backupData: BackupData = {
     version: "1.1.0",

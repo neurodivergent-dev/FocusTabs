@@ -2,7 +2,7 @@
   "expo": {
     "name": "FocusTabs",
     "slug": "focustabs",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "focustabs",
@@ -20,7 +20,7 @@
       "bundleIdentifier": "com.melihcandemir.focustabs"
     },
     "android": {
-      "versionCode": 26,
+      "versionCode": 27,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundImage": "./assets/images/adaptive-background.png",

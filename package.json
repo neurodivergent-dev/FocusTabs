@@ -1,7 +1,7 @@
 {
   "name": "focustabs",
   "main": "node_modules/expo-router/entry",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "scripts": {
     "start": "expo start --clear",
     "android": "expo start --android --clear",
