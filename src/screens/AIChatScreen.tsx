@@ -22,6 +22,7 @@ import { useLanguageStore } from '../store/languageStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { useThemeStore } from '../store/themeStore';
 import { exportData, dataToJSON } from '../utils/backup';
+import { dayKey } from '../utils/goals';
 
 const AIChatScreen = () => {
   const d = useDesign();
@@ -113,7 +114,7 @@ const AIChatScreen = () => {
     const completionData = storeState.completionData;
 
     const todayDate = new Date();
-    const todayStr = todayDate.toISOString().split('T')[0];
+    const todayStr = dayKey(todayDate);
     
     // Context boyutu için son 7 ve gelecek 7 günün hedeflerini gönderiyoruz
     const sevenDaysAgo = new Date();
@@ -129,7 +130,7 @@ const AIChatScreen = () => {
     // İstatistiksel Context Hazırlama
     // 1. Seri (Streak) Hesaplama
     let streak = 0;
-    const formatDateStr = (d: Date) => d.toISOString().split('T')[0];
+    const formatDateStr = dayKey;
     const yesterdayDate = new Date();
     yesterdayDate.setDate(yesterdayDate.getDate() - 1);
     const yesterdayStr = formatDateStr(yesterdayDate);

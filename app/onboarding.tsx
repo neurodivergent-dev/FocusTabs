@@ -50,10 +50,39 @@ const TryBank = () => {
   );
 };
 
+/** Goals done on each day of a sample week, Monday first. */
+const SAMPLE_WEEK = [3, 2, 3, 3, 1, 3, 3];
+
+/** The day counter above a week as the calendar shows it. */
+const SampleWeek = () => {
+  const d = useDesign();
+  const { i18n } = useTranslation();
+  return (
+    <View style={styles.sample} accessible={false} importantForAccessibility="no-hide-descendants">
+      <SplitFlap value="3/3" height={120} cellWidth={78} />
+      <View style={styles.week}>
+        {SAMPLE_WEEK.map((done, index) => (
+          <View key={index} style={styles.day}>
+            <Text maxFontSizeMultiplier={1.2} style={[styles.weekday, index === 6 ? { color: d.ink, fontFamily: font.bold } : { color: d.sub }]}>
+              {/* 5 January 1970 was a Monday. Noon, because at midnight old time zone rules can give the day before. */}
+              {new Date(1970, 0, 5 + index, 12).toLocaleDateString(i18n.language, { weekday: "short" })}
+            </Text>
+            <View style={styles.marks}>
+              {[0, 1, 2].map((mark) => (
+                <View key={mark} style={[styles.mark, { backgroundColor: d.ink, opacity: mark < done ? 1 : 0.2 }]} />
+              ))}
+            </View>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+};
+
 const PARTS = {
   welcome: <Wordmark height={72} />,
   dailyGoals: <TryBank />,
-  tracking: <SplitFlap value="3/3" height={120} cellWidth={78} />,
+  tracking: <SampleWeek />,
   themes: <ThemePicker />,
 };
 
@@ -81,7 +110,16 @@ export default function OnboardingScreen() {
     <View style={[styles.flex, { backgroundColor: d.body, paddingTop: insets.top }]}>
       <StatusBar barStyle={d.isDarkMode ? "light-content" : "dark-content"} translucent backgroundColor="transparent" />
       <View style={styles.top}>
-        <SplitFlap value={`${page + 1}/${PAGES.length}`} height={34} />
+        <View
+          accessible
+          accessibilityRole="progressbar"
+          accessibilityValue={{ min: 1, max: PAGES.length, now: page + 1, text: `${page + 1}/${PAGES.length}` }}
+          style={styles.steps}
+        >
+          {PAGES.map((id, index) => (
+            <View key={id} style={[styles.step, { backgroundColor: index <= page ? d.ink : d.line }]} />
+          ))}
+        </View>
         {!isLast && (
           <Pressable onPress={finish} accessibilityRole="button" style={styles.skip}>
             <Text style={[styles.skipText, { color: d.sub }]}>{t("onboarding.skip")}</Text>
@@ -118,11 +156,19 @@ export default function OnboardingScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 64, paddingHorizontal: space.l },
-  skip: { minHeight: 48, justifyContent: "center", paddingLeft: space.l },
+  top: { flexDirection: "row", alignItems: "center", justifyContent: "center", minHeight: 64, paddingHorizontal: space.l },
+  steps: { flexDirection: "row", gap: 6 },
+  step: { width: 28, height: 6, borderRadius: 2 },
+  skip: { position: "absolute", right: 0, minHeight: 48, justifyContent: "center", paddingHorizontal: space.l },
   skipText: { fontFamily: font.bold, fontSize: type.label },
   page: { flexGrow: 1, paddingHorizontal: space.l, paddingBottom: space.l },
   part: { flex: 1, minHeight: 290, justifyContent: "center" },
-  title: { fontFamily: font.bold, fontSize: type.display, lineHeight: 41 },
-  text: { fontFamily: font.regular, fontSize: type.body, lineHeight: 26, marginTop: space.m },
+  title: { fontFamily: font.bold, fontSize: type.display, lineHeight: 41, textAlign: "center" },
+  text: { fontFamily: font.regular, fontSize: type.body, lineHeight: 26, marginTop: space.m, textAlign: "center" },
+  sample: { alignItems: "center", gap: space.xl },
+  week: { flexDirection: "row", alignSelf: "stretch" },
+  day: { flex: 1, alignItems: "center", gap: space.s },
+  weekday: { fontFamily: font.regular, fontSize: type.label },
+  marks: { gap: 3 },
+  mark: { width: 22, height: 6, borderRadius: 1 },
 });

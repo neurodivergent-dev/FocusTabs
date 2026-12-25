@@ -4,10 +4,12 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';
+import { Check, ChevronRight } from 'lucide-react-native';
 import { CustomAlert } from '../components/CustomAlert';
 import { Choice, Note, Row, Screen, Section } from '../components/Screen';
 import { Toggle } from '../components/device/Toggle';
-import { space } from '../constants/design';
+import { AMBIENT_SOUNDS } from '../constants/ambientSounds';
+import { radius, space, useDesign } from '../constants/design';
 import { LANGUAGES } from '../i18n/i18n';
 import { soundService } from '../services/SoundService';
 import { useDailyGoalsStore } from '../store/dailyGoalsStore';
@@ -20,11 +22,14 @@ type ThemeMode = 'light' | 'dark' | 'system';
 
 export const SettingsScreen: React.FC = () => {
   const router = useRouter();
+  const d = useDesign();
   const { t } = useTranslation();
-  const { themeMode, setThemeMode, setIsDarkMode, setThemeId, soundsEnabled, setSoundsEnabled } = useThemeStore();
+  const { themeId, ambientSound, themeMode, setThemeMode, setIsDarkMode, setThemeId, soundsEnabled, setSoundsEnabled } = useThemeStore();
   const { currentLanguage, setLanguage } = useLanguageStore();
   const { isUnlimitedGoalsEnabled, setUnlimitedGoalsEnabled } = useSettingsStore();
   const [alert, setAlert] = useState<'reset' | 'unlimited' | null>(null);
+
+  const ambient = AMBIENT_SOUNDS.find(({ id }) => id === ambientSound) ?? AMBIENT_SOUNDS[0];
 
   const changeMode = (mode: ThemeMode) => {
     setThemeMode(mode);
@@ -79,7 +84,32 @@ export const SettingsScreen: React.FC = () => {
             options={[{ id: LANGUAGES.TR, label: 'Türkçe' }, { id: LANGUAGES.EN, label: 'English' }]}
           />
           <View style={styles.gap} />
-          <Row label={t('themeSettings.title')} onPress={() => router.push('/theme-settings')} />
+          <Row
+            label={t('themeSettings.themes')}
+            desc={t(`themeNames.${themeId}`)}
+            onPress={() => router.push('/theme-settings')}
+            right={
+              <View style={styles.current}>
+                <View style={[styles.swatch, { backgroundColor: d.accent }]}>
+                  <Check size={20} strokeWidth={3} color={d.onAccent} />
+                </View>
+                <ChevronRight size={20} color={d.sub} />
+              </View>
+            }
+          />
+          <Row
+            label={t('themeSettings.ambientSounds')}
+            desc={t(`themeSettings.${ambient.name}`)}
+            onPress={() => router.push('/theme-settings')}
+            right={
+              <View style={styles.current}>
+                <View style={styles.swatch}>
+                  <ambient.Icon size={24} color={d.ink} />
+                </View>
+                <ChevronRight size={20} color={d.sub} />
+              </View>
+            }
+          />
           <Row
             label={t('settings.uiSounds')}
             desc={t('settings.uiSoundsDescription')}
@@ -156,5 +186,7 @@ export const SettingsScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   gap: { height: space.m },
+  current: { flexDirection: 'row', alignItems: 'center', gap: space.s },
+  swatch: { width: 52, height: 36, borderRadius: radius, alignItems: 'center', justifyContent: 'center' },
   version: { minHeight: 48, justifyContent: 'center' },
 });
